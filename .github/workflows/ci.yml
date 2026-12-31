@@ -2,8 +2,12 @@ name: CI
 
 on:
   pull_request:
+  # `develop` foi aposentada em 2026-12-31 (AGENTS.md §9.7). O modelo agora é
+  # feature/os-XXX-slug -> release -> main, então a CI precisa rodar nas branches
+  # de OS: é nelas que o CLI Agent trabalha, e sem isso o único run seria o do
+  # merge, quando a revisão já aconteceu.
   push:
-    branches: [develop, main]
+    branches: [main, release, 'feature/**']
 
 jobs:
   test:
