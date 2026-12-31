@@ -23,11 +23,16 @@ jobs:
           cache: npm
 
       # O emulador do Firestore (usado pelo `npm run test:rules`) exige Java.
+      # JDK 21 e o MINIMO: o firebase-tools atual recusa subir em versao anterior
+      # ("firebase-tools no longer supports Java version before 21"). Com o 17 que
+      # estava aqui, o passo de rules falhava sempre — apodrecimento da pipeline
+      # legada, nao regressao de codigo. Este passo inteiro morre na Fase 5
+      # (AGENTS.md §2.4), junto com as rules.
       - name: Setup Java (Firestore emulator)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Install dependencies
         run: npm ci
