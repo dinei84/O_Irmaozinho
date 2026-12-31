@@ -1,58 +1,67 @@
 # PROJECT_STATE — O Irmãozinho
 
-**Versão:** 1.0 (adoção do modelo de governança CTO/CLI Agent)
-**Data:** 2026-07-20
+**Versão:** 2.0 (refatoração de backend — TS + Postgres)
+**Data:** 2026-12-31
 **Mantenedor:** CEO/CTO (Claude LLM)
 
 ---
 
 ## 0. Sumário Executivo
 
-Esta é a primeira versão do `PROJECT_STATE.md` — o projeto passa a adotar o modelo de governança documentado em `AGENTS.md` (papéis, DoD, disciplina de testes e commits), inspirado em um projeto irmão, mas adaptado à stack real de "O Irmãozinho" (React/Vite/Firebase/Mercado Pago, sem Prisma/Express/Next.js).
+**O projeto entrou em refatoração de backend.** Decisão do PO em 2026-12-31: sair de
+Firebase/Firestore para **TypeScript + Postgres (Supabase) + API própria no Cloud Run**,
+com ports/adapters nas bordas e paginação estruturada. Plano completo, diagnóstico medido
+e decisões D-01..D-15 em `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md`.
 
-**Estado herdado (não gerado por esta sessão):** o commit mais recente (`d41bf2a`) fecha, no código, as 4 vulnerabilidades críticas do Sprint 0 de segurança (ver `docs/seguranca/RELATORIO_SPRINT_0.md`). Essas correções **ainda aguardam deploy** em produção.
+**A Fase 0 (governança) está concluída.** `AGENTS.md` foi para a v2.0 e
+`PROJECT_CONTEXT.md` para a v2.0 — a v1.3 do `AGENTS.md` proibia explicitamente Postgres e
+teria bloqueado qualquer CLI Agent da refatoração. **A Fase 1 está emitida como OS** e
+aguarda execução.
 
-**Branch:** `main` | **Commit topo no momento desta versão:** `d41bf2a`
+**Modelo de branches mudou** (decisão do PO, 2026-12-31): `main` é **produção**, `release`
+é o candidato onde os testes de tela acontecem, e toda branch de OS nasce de `release`.
+`develop` está aposentada. Ver `AGENTS.md` §9.7.
 
-**Verificado nesta sessão (baseline real, não estimado):**
-- `npx vitest run`: **343 testes, 343 passando, 0 falhando** — nova baseline após a
-  OS_HARDENING_001 (R-08 + triagem de testes). As 14 falhas pré-existentes (DT-02) foram
-  corrigidas, e 4 arquivos de teste que **crashavam no import** (transitivamente importavam
-  `src/lib/firebase.js`, que lança sem `.env`) passaram a coletar e executar — revelando ~37
-  testes "stale" do redesign que também foram corrigidos. Ver §3.3.
-  **A baseline 343/343 é determinística** — confirmada pelo CTO em 24 execuções consecutivas
-  da suíte completa (0 falha, 0 chamada de rede real) após corrigir uma flakiness encontrada
-  na revisão (commit `81ae017`: listener `onSnapshot` real vazando de `Checkout.integration`
-  + fila `mockResolvedValueOnce` frágil no `CommentsSection`). Antes da correção, a suíte
-  falhava ~37-50% das vezes.
-- `npm run test:rules` (**23 testes** de Firestore Rules via emulador): **23/23 passando**
-  (4 novos testes de V-02 — criação de pedido negada no cliente — adicionados na OS_HARDENING_001).
-- `npm run lint`: **verde (0 erros, 61 warnings)** — config do ESLint criada na OS_HARDENING_001
-  (DT-01 resolvida).
-- `npx vite build`: limpo (aviso "chunk >500 kB" segue pré-existente, sem relação com esta OS).
+**Estado do código de produção:** inalterado desde 2026-08-19 (commit `8530ede`). Sprint 0
++ R-08 + OS_PAYMENT_001 seguem **prontos e não deployados**, e por D-07 **não serão
+deployados** — com um único usuário e a loja desligada, a exposição real das 4 críticas é
+próxima de zero, e publicar código que morre na Fase 5 não se paga. Esta decisão reabre
+se a loja for reativada ou um segundo usuário for criado.
+
+**Baseline verificada (inalterada):**
+- `npx vitest run`: **343 testes, 343 passando** — determinística, confirmada em 24
+  execuções consecutivas
+- `npm run test:rules`: **23/23** (morre na Fase 5)
+- `npm run lint`: verde (0 erros, 61 warnings)
+- `npx vite build`: limpo (aviso "chunk >500 kB" pré-existente)
+
+**Branch de trabalho atual:** `release` | **Commit topo:** ver `git log`
 
 ---
 
 ## 1. Próximas ações (ordem de prioridade)
 
-0. **Reativar a loja** — `/store` e `/checkout` renderizam uma página de construção
-   (`src/pages/StoreUnderConstruction.jsx`) por decisão do PO, enquanto o meio de pagamento
-   é revisto. Reativar é descomentar dois lazy imports e voltar duas rotas em `src/App.jsx`
-   (instruções no cabeçalho da própria página). `Store.jsx` e `Checkout.jsx` estão intactos.
-1. **Deploy do Sprint 0 + R-08 + OS_PAYMENT_001** — três levas de trabalho prontas e
-   testadas, nenhuma em produção. **Runbook preparado e pré-flight já executado:**
-   `docs/os/OS_DEPLOY_002_SPRINT0_R08_PAYMENT001.md`. Faltam apenas os passos humanos
-   (login do Firebase, `.env` real, secret do MP, deploy). ⚠️ Atenção ao risco documentado
-   ali: `npm run build` passa sem `.env` e publica um bundle quebrado.
-   O `docs/os/OS_DEPLOY_SPRINT0.md` foi **substituído** — não usar.
-2. **R-10** — assinatura do webhook do Mercado Pago (`x-signature` + idempotência) — o webhook
-   ainda é um endpoint público que aceita qualquer POST (ver `PLANO_DE_ACAO.md` Fase 0.4).
-3. **Testes das Cloud Functions com emulador** (`firebase-functions-test`) — o `createOrder`
-   novo tem a segurança provada por (a) teste de rules (create negado no cliente) e (b) leitura
-   de código; falta teste direto da function (ver DT-07).
-4. **Fase 1 do `PLANO_DE_ACAO.md`** — App Check, migração de Functions para API v2, transações
-   reais de estoque, verificação de e-mail obrigatória.
-5. **DT-08** — config de ESLint em `functions/` (o `npm run lint` do backend segue quebrado).
+A ordem abaixo **substitui** a lista anterior, que era do roadmap pré-refatoração. O
+`PLANO_DE_ACAO.md` passa a ser contexto histórico: itens dele que tratavam de App Check,
+migração de Functions para v2 e transações de estoque no Firestore ficam **sem efeito**,
+porque a camada que eles corrigiam está sendo substituída.
+
+1. **Executar a OS_REFACTOR_001** — esqueleto da API + auth
+   (`docs/os/OS_REFACTOR_001_ESQUELETO_API_AUTH.md`). Caminho crítico, **um agente só**,
+   sem paralelismo (`AGENTS.md` §0.2).
+2. **Promover a Fase 0 de `release` para `main`** — decisão do PO. Enquanto não promovida,
+   `main` carrega o `AGENTS.md` v1.3, que proíbe a refatoração.
+3. **OS de provisionamento** — Cloud Run, projeto Supabase, Secret Manager. Exige
+   credencial e passo humano; não cabe na OS_REFACTOR_001.
+4. **Fase 2 — `content` ponta a ponta.** É o molde das Fases 3 e 4; merece a revisão mais
+   rigorosa do CTO. Não iniciar antes da Fase 1 aprovada.
+5. **Fases 3 e 4** (comments/likes ∥ loja) — a partir daqui o paralelismo paga.
+6. **Fase 5** — corte: desliga Firestore, remove SDK do cliente, apaga rules.
+
+### Reativação da loja
+`/store` e `/checkout` renderizam `src/pages/StoreUnderConstruction.jsx` por decisão do PO.
+**Não reativar antes da Fase 4** — reativar antes recoloca em produção exatamente o código
+de pedido/pagamento que está sendo substituído, e reabre D-07.
 
 ---
 
@@ -60,6 +69,8 @@ Esta é a primeira versão do `PROJECT_STATE.md` — o projeto passa a adotar o 
 
 | Marco | Descrição | Status |
 |---|---|---|
+| **Fase 0 do refactor (2026-12-31)** | `AGENTS.md` v2.0 + `PROJECT_CONTEXT.md` v2.0 para a arquitetura alvo; D-08..D-15; modelo de branches `release`/`main` | ✅ Concluída pelo CTO — commits `aa97b8c`, `eb5d66c`, `f829502` |
+| **Decisão de refatorar o backend (2026-12-31)** | Sair de Firebase para TS + Postgres + API própria. Diagnóstico medido, 6 fases, D-01..D-15 | ✅ Aprovada pelo PO — `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md` |
 | OS_PAYMENT_001 (2026-08-17) | Sela a abstração de gateway (V3/V4/V5): `gateway` do pedido vem da config, roteamento por pedido, secrets centralizados, webhook sem formato do MP | ✅ Código concluído, aguardando revisão do CTO — `docs/execution-reports/EXECUTION_REPORT_OS_PAYMENT_001.md` |
 | Loja em construção (2026-08-17) | `/store` e `/checkout` apontam para página temporária enquanto o pagamento é revisto (decisão do PO) | ✅ Em `main` — reativação descrita em §1 item 0 |
 | Estudo Asaas (2026-08-17) | Viabilidade de trocar/coexistir o gateway. **Conclusão: não migrar agora** (custo maior no perfil da loja + PCI-DSS no cartão); reabrir se o marketplace com split andar | ✅ `docs/arquitetura/ESTUDO_GATEWAY_ASAAS.md` — decisão do PO |
@@ -81,10 +92,16 @@ Esta é a primeira versão do `PROJECT_STATE.md` — o projeto passa a adotar o 
 | DT-04 | BAIXA/MÉDIA | Leitura offline **plena do texto** dos artigos (PWA, OS_REDESIGN_009). O Workbox cacheia shell + imagens, mas o texto vem do Firestore (gRPC/websocket) e não persiste offline. Exigiria `enableIndexedDbPersistence` do Firestore (lógica de dados, não PWA/visual). OS futura. |
 | DT-05 | BAIXA | `theme-color` dinâmico por tela (`PROJECT_SPEC.md` §6.3) não implementado na OS_REDESIGN_009 — entregue estático (`#FBF7EF`). Melhoria futura; o estático satisfaz o mínimo. |
 | DT-06 | BAIXA | Splash screen nativa iOS (`apple-touch-startup-image`) não implementada (OS_REDESIGN_009). Navegadores modernos geram splash a partir do manifest; iOS exige imagens dedicadas por resolução. Melhoria futura. |
-| DT-07 | MÉDIA | A Cloud Function `createOrder` (R-08) não tem teste direto com emulador de functions (`firebase-functions-test`). A segurança está provada por (a) teste de rules (`firestore.rules.test.js` — create negado no cliente) e (b) leitura de código, mas falta prova automatizada de que o preço vem de `products` e não do cliente. Registrar e cobrir numa OS futura (PLANO_DE_ACAO.md 5.2). |
-| DT-08 | BAIXA/MÉDIA | `functions/` segue **sem config de ESLint** própria — o `npm run lint` do backend (`functions/package.json`) falha por não existir `.eslintrc`/`eslint.config` ali (só `eslint-config-google` instalado). A OS_HARDENING_001 criou a config do **front** (raiz) e ignorou `functions/`; a do backend fica para uma OS futura. |
-| DT-09 | BAIXA | `checkPaymentStatus` (`functions/index.js`) declara `secrets` e valida a config de pagamento sem nunca instanciar um gateway — só lê `payment.status` do Firestore. Peso morto herdado; encontrado na OS_PAYMENT_001, que não o removeu por ser mudança de comportamento fora do escopo. Remover junto com DT-07. |
+| DT-07 | **SEM EFEITO** | A Cloud Function `createOrder` (R-08) não tem teste direto com emulador de functions (`firebase-functions-test`). A segurança está provada por (a) teste de rules (`firestore.rules.test.js` — create negado no cliente) e (b) leitura de código, mas falta prova automatizada de que o preço vem de `products` e não do cliente. Registrar e cobrir numa OS futura (PLANO_DE_ACAO.md 5.2). |
+| DT-08 | **SEM EFEITO** | `functions/` segue **sem config de ESLint** própria — o `npm run lint` do backend (`functions/package.json`) falha por não existir `.eslintrc`/`eslint.config` ali (só `eslint-config-google` instalado). A OS_HARDENING_001 criou a config do **front** (raiz) e ignorou `functions/`; a do backend fica para uma OS futura. |
+| DT-09 | **SEM EFEITO** | `checkPaymentStatus` (`functions/index.js`) declara `secrets` e valida a config de pagamento sem nunca instanciar um gateway — só lê `payment.status` do Firestore. Peso morto herdado; encontrado na OS_PAYMENT_001, que não o removeu por ser mudança de comportamento fora do escopo. Remover junto com DT-07. |
 | DT-07 | BAIXA | Aviso de build ">500 kB": mesmo após o code-splitting de rotas (OS_REDESIGN_010, chunk principal 1.014→776 kB), os vendors (Firebase SDK, framer-motion, react) seguem no chunk inicial. Zerar o aviso exige `build.rollupOptions.output.manualChunks` (split de vendor) — mudança de config de build, unidade de trabalho própria. Micro-OS futura; não bloqueante. |
+
+> **Nota (2026-12-31):** as DT marcadas **SEM EFEITO** acima tratavam de Cloud Functions
+> (teste com emulador, ESLint em `functions/`, peso morto em `checkPaymentStatus`). Elas
+> deixam de ser dívida a pagar porque a camada inteira está sendo removida na Fase 5
+> (`AGENTS.md` §2.4). **Não gastar OS com elas** — corrigir código que será apagado é o
+> desperdício que `AGENTS.md` §2.0 regra 2 proíbe.
 
 ### 3.2 Herdadas do plano de ação (não redigitadas aqui — ver fonte)
 
