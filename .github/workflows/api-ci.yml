@@ -1,0 +1,173 @@
+# CI da API (api/) — OS_REFACTOR_001, Fase 1 da refatoracao de backend.
+#
+# Workflow SEPARADO do `ci.yml` de propósito: aquele é do SPA e ainda sobe o
+# emulador do Firestore, que morre na Fase 5 (AGENTS.md §2.4). Misturar os dois
+# amarraria a pipeline nova ao legado que está sendo removido.
+#
+# Os testes rodam contra POSTGRES REAL em service container — nunca contra mock
+# de banco (AGENTS.md §5.3). Mock de banco em teste de autorização prova que o
+# mock concorda com o código, não que a autorização funciona.
+
+name: API CI
+
+on:
+  push:
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-ci.yml'
+  pull_request:
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-ci.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: api
+
+jobs:
+  test:
+    name: Lint, type-check e testes de integração
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+          # A API só conecta pela porta do Supavisor em transaction mode
+          # (AGENTS.md §3.5), e a regra é validada no arranque — em TODO
+          # ambiente, sem exceção de desenvolvimento. Por isso o Postgres do CI
+          # também escuta nessa porta.
+          PGPORT: 6543
+        ports:
+          - 6543:6543
+        options: >-
+          --health-cmd "pg_isready -p 6543 -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:6543/postgres
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Node 22 para o FERRAMENTAL de teste: o vitest 4 declara `engines.node
+      # >= 22`. O RUNTIME de produção segue em Node 20 (AGENTS.md §2.1) — quem
+      # prova isso é o job `container`, que builda e sobe a imagem real.
+      # Nenhuma dependência de produção exige Node > 20.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Apply migrations (Postgres real)
+        run: npm run db:migrate
+
+      - name: Integration tests (Postgres real, sem mock de banco)
+        run: npm test
+
+  secrets-guard:
+    name: Nenhuma chave de Supabase no bundle do cliente
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Mitigação registrada em PLANO_REFATORACAO_BACKEND.md §7: o cliente nunca
+      # fala com o Supabase, e as chaves `anon`/`service_role` jamais chegam ao
+      # bundle do navegador (D-04 / AGENTS.md §4.2). Sem isso, trocamos o
+      # Firebase por outro Firebase.
+      - name: Grep por chave/SDK do Supabase em src/
+        working-directory: .
+        run: |
+          if grep -rniE 'supabase|service_role' src/ 2>/dev/null; then
+            echo "::error::Referência a Supabase encontrada em src/ (SPA). O cliente nunca fala com o Supabase — AGENTS.md §4.2 / D-04."
+            exit 1
+          fi
+          echo "OK: nenhuma referência a Supabase em src/."
+
+  container:
+    name: Imagem builda e responde em /api/health
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+          PGPORT: 6543
+        ports:
+          - 6543:6543
+        options: >-
+          --health-cmd "pg_isready -p 6543 -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build da imagem (Node 20, igual ao runtime de produção)
+        run: docker build -t oirmaozinho-api:ci .
+
+      - name: Confere que a imagem NÃO roda como root
+        run: |
+          USUARIO=$(docker run --rm oirmaozinho-api:ci whoami)
+          echo "Usuário da imagem: $USUARIO"
+          test "$USUARIO" != "root"
+
+      - name: Confere que devDependencies não foram para a imagem
+        run: |
+          for modulo in vitest typescript drizzle-kit tsx eslint; do
+            if docker run --rm oirmaozinho-api:ci sh -c "[ -d node_modules/$modulo ]"; then
+              echo "::error::devDependency '$modulo' presente na imagem final."
+              exit 1
+            fi
+          done
+          echo "OK: nenhuma devDependency na imagem final."
+
+      # Health check de verdade: o endpoint consulta o banco (SELECT 1). Um
+      # health check que devolve 200 fixo é pior que nenhum, porque dá falsa
+      # confiança no deploy.
+      - name: Sobe o container e verifica /api/health contra Postgres real
+        run: |
+          docker run -d --name api-ci --network host \
+            -e DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:6543/postgres" \
+            -e COOKIE_SECURE=false \
+            oirmaozinho-api:ci
+
+          for tentativa in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/api/health > /tmp/health.json 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+          echo "Resposta de /api/health:"
+          cat /tmp/health.json
+          grep -q '"database":"up"' /tmp/health.json
+
+      - name: Logs do container em caso de falha
+        if: failure()
+        run: docker logs api-ci || true
