@@ -1,6 +1,6 @@
 # PROJECT_STATE — O Irmãozinho
 
-**Versão:** 2.1 (refatoração de backend — TS + Postgres; Fase 1 implementada)
+**Versão:** 2.2 (refatoração de backend — TS + Postgres; Fase 1 **aprovada e mergeada**)
 **Data:** 2026-12-31
 **Mantenedor:** CEO/CTO (Claude LLM)
 
@@ -17,13 +17,21 @@ e decisões D-01..D-15 em `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md`.
 `PROJECT_CONTEXT.md` para a v2.0 — a v1.3 do `AGENTS.md` proibia explicitamente Postgres e
 teria bloqueado qualquer CLI Agent da refatoração.
 
-**A Fase 1 está IMPLEMENTADA e aguarda revisão do CTO.** A OS_REFACTOR_001 foi executada
-por CLI Agent na branch `feature/os-refactor-001-esqueleto-api` (16 commits, 66 arquivos
-novos, só em `api/` e `.github/`). Entrega o esqueleto `api/` em TypeScript strict com
+**A Fase 1 está CONCLUÍDA, aprovada pelo CTO e mergeada em `release`** (merge `--no-ff`,
+commit `35b8b05`, 2026-12-31). A OS_REFACTOR_001 foi executada por CLI Agent na branch
+`feature/os-refactor-001-esqueleto-api` (17 commits, 66 arquivos novos, só em `api/` e
+`.github/`). Entrega o esqueleto `api/` em TypeScript strict com
 Fastify + Drizzle + Postgres, autenticação por sessão opaca, **middleware de autorização
 que nega por default** (com 3 testes provando), envelope de paginação keyset, `/api/health`
 que checa o banco de verdade, Dockerfile multi-stage e workflow de CI.
 Relatório: `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md`.
+
+**A revisão do CTO reexecutou as provas em vez de aceitá-las do relatório** (`AGENTS.md`
+§9.5): suíte da API 95/95 em duas execuções consecutivas contra Postgres 16 real subido
+para a revisão, migration aplicada do zero em banco vazio, SPA 343/343, `typecheck` e
+`lint` limpos, diff conferido como restrito a `api/` + `api-ci.yml` + este arquivo + o
+relatório, e o middleware de autorização lido linha a linha. **Não foram reverificados:**
+o `docker build`/`docker run` (aceitos pela palavra do relatório) e a CI, que não tem run.
 
 **19 dos 20 itens do DoD cumpridos.** O item não cumprido é **CI verde**: `release` não tem
 remoto e a OS proíbe `push`, então o workflow foi escrito e validado mas **nunca executou**.
@@ -70,29 +78,24 @@ A ordem abaixo **substitui** a lista anterior, que era do roadmap pré-refatora�
 migração de Functions para v2 e transações de estoque no Firestore ficam **sem efeito**,
 porque a camada que eles corrigiam está sendo substituída.
 
-1. **Revisar a branch `feature/os-refactor-001-esqueleto-api`** e decidir o merge para
-   `release`. É o padrão que as Fases 2 a 4 vão copiar: merece a revisão mais rigorosa
-   junto com a Fase 2. Pontos que o relatório pede para o CTO julgar: a leitura do `grep`
-   de `5432` (1 comentário + 2 testes negativos), o job `secrets-guard` incluído além do
-   DoD literal, e DT-14 (ports sem contrato).
-2. **Promover a Fase 0 de `release` para `main`** — decisão do PO. Enquanto não promovida,
-   `main` carrega o `AGENTS.md` v1.3, que proíbe a refatoração.
-3. **Micro-OS para DT-13** — `.github/workflows/ci.yml` ainda dispara em
-   `[develop, main]`: a CI do SPA **não roda em `release` nem nas branches de OS**.
-   Encontrado na OS_REFACTOR_001 e deliberadamente não corrigido de passagem.
-4. **OS de provisionamento** — Cloud Run, projeto Supabase, Secret Manager. Exige
+1. **Promover `release` para `main`** — decisão do PO, depois dos testes de tela
+   (`AGENTS.md` §9.7). Enquanto não promovida, `main` carrega o `AGENTS.md` v1.3, que
+   proíbe a refatoração, e não tem nada da Fase 1. **`release` também não existe no
+   remoto** — enquanto não for empurrada, nenhuma sessão externa de CLI Agent consegue
+   fazer checkout dela, e a CI não tem como rodar.
+2. **OS de provisionamento** — Cloud Run, projeto Supabase, Secret Manager. Exige
    credencial e passo humano; não cabe na OS_REFACTOR_001. **Entrada obrigatória:** a
    investigação de D-12 no relatório da OS_REFACTOR_001 — não há conflito de região
    (`southamerica-east1` no rewrite ∩ `sa-east-1` no Supabase), mas o rewrite **exige
    Ingress "All"** no Cloud Run, o que impede restringir o ingresso por rede, e a região do
    Supabase **não pode ser trocada depois**. É também aqui que o CI passa a ter como rodar.
-5. **Fase 2 — `content` ponta a ponta.** É o molde das Fases 3 e 4; merece a revisão mais
+3. **Fase 2 — `content` ponta a ponta.** É o molde das Fases 3 e 4; merece a revisão mais
    rigorosa do CTO. Não iniciar antes da Fase 1 aprovada. **Ler antes:** as duas correções
    registradas no relatório da OS_REFACTOR_001 — projeção explícita obrigatória em toda
    leitura pública de repositório (o `strict: true` não pega campo a mais vazando por
    tipagem estrutural) e cast explícito no keyset.
-6. **Fases 3 e 4** (comments/likes ∥ loja) — a partir daqui o paralelismo paga.
-7. **Fase 5** — corte: desliga Firestore, remove SDK do cliente, apaga rules.
+4. **Fases 3 e 4** (comments/likes ∥ loja) — a partir daqui o paralelismo paga.
+5. **Fase 5** — corte: desliga Firestore, remove SDK do cliente, apaga rules.
 
 ### Reativação da loja
 `/store` e `/checkout` renderizam `src/pages/StoreUnderConstruction.jsx` por decisão do PO.
@@ -135,7 +138,7 @@ de pedido/pagamento que está sendo substituído, e reabre D-07.
 | DT-10 | BAIXA | `npm audit` em `api/` relata **4 moderadas**, todas do caminho `drizzle-kit` → `@esbuild-kit/esm-loader` → `esbuild <= 0.24.2` (GHSA-67mh-4wv8-2f99). `drizzle-kit` é devDependency, usada só para gerar migration, e não entra na imagem. Sem correção disponível que não seja downgrade quebrando para `drizzle-kit@0.18.1`. Reavaliar quando houver versão com esbuild atualizado. Encontrada na OS_REFACTOR_001 |
 | DT-11 | BAIXA | `skipLibCheck: true` no `tsconfig.json` da API, necessário porque o `drizzle-orm` publica `.d.ts` de dialetos não usados (`gel`, `mysql2`) que referenciam drivers não instalados. **Não mascara erro nosso**: nenhum arquivo do projeto é `.d.ts` e `src/` segue integralmente checado em `strict`. Motivo registrado no próprio tsconfig. Encontrada na OS_REFACTOR_001 |
 | DT-12 | BAIXA | O ferramental de teste da API exige **Node ≥ 22** (`vitest@4`), enquanto o runtime de produção é **Node 20** (`AGENTS.md` §2.1). Nenhuma dependência de *produção* exige > 20 (verificado nos `engines`), e o job `container` do CI prova o runtime 20 — mas desenvolvedor e CI precisam de Node ≥ 22. Encontrada na OS_REFACTOR_001 |
-| DT-13 | **MÉDIA** | `.github/workflows/ci.yml` (do SPA) ainda dispara em `branches: [develop, main]`. `develop` está **aposentada** e `release` é a branch de integração (`AGENTS.md` §9.7): **a CI do SPA não roda em `release` nem nas branches de OS**. Encontrada na OS_REFACTOR_001 e não corrigida de passagem, por ser arquivo fora do escopo daquela OS. Precisa de micro-OS (§1 item 3) |
+| DT-13 | ~~MÉDIA~~ **RESOLVIDA** | `.github/workflows/ci.yml` (do SPA) disparava em `branches: [develop, main]`, com `develop` aposentada: **a CI do SPA não rodava em `release` nem nas branches de OS**. Corrigida pelo próprio CTO em `e7bd2bd` sob a exceção do `AGENTS.md` §0.1 (uma linha, sem decisão de arquitetura) — passa a disparar em `main`, `release` e `feature/**`. Buraco criado pela própria mudança de modelo de branches da Fase 0, não pelo CLI Agent |
 | DT-14 | BAIXA | `PaymentGateway`, `StorageProvider` e `MailProvider` declarados como `export type X = never`, sem contrato: a OS_REFACTOR_001 não tinha o caso de uso na mão e interface adivinhada seria reescrita na Fase 4. Os arquivos existem para marcar o lugar, mas **não são ports utilizáveis ainda** |
 | DT-07 | BAIXA | Aviso de build ">500 kB": mesmo após o code-splitting de rotas (OS_REDESIGN_010, chunk principal 1.014→776 kB), os vendors (Firebase SDK, framer-motion, react) seguem no chunk inicial. Zerar o aviso exige `build.rollupOptions.output.manualChunks` (split de vendor) — mudança de config de build, unidade de trabalho própria. Micro-OS futura; não bloqueante. |
 
