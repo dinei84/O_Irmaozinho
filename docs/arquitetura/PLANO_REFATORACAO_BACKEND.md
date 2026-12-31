@@ -183,10 +183,39 @@ domínio custa caro e por isso fica restrita ao único contexto que a justifica.
 os headers de segurança já configurados em `firebase.json` continuam valendo — inclusive
 a CSP atual, cujo `connect-src 'self'` passa a cobrir a API sem alteração.
 
-**Pendência técnica herdada desta decisão:** as regiões suportadas por rewrite de
-Hosting → Cloud Run são limitadas e podem conflitar com a co-locação de região exigida
-por D-05. Verificar na Fase 1, antes de provisionar. Se conflitar, a escolha entre
-same-origin e latência é do PO.
+**Pendência de região — RESOLVIDA na Fase 1 (OS_REFACTOR_001):** não há conflito com
+D-05. `southamerica-east1` (São Paulo) está entre as 39 regiões suportadas pelo rewrite,
+e o Supabase oferece `sa-east-1` (São Paulo). Com a ressalva de que **mesma região aqui é
+mesma cidade, não mesma rede**: o Supabase roda em AWS e o Cloud Run em GCP, então cada
+query atravessa a fronteira entre as duas nuvens pela internet pública. A co-locação
+elimina a latência transcontinental, não o salto entre nuvens — é o melhor alcançável
+nesta arquitetura, e ao volume deste projeto é suficiente.
+
+**Restrição de ingress herdada desta decisão — inegociável enquanto D-12 valer:** o
+rewrite de Hosting → Cloud Run **exige Ingress = "All"** no serviço. Serviço em
+"Internal" ou "Internal and Cloud Load Balancing" faz o rewrite falhar com 403.
+
+Consequência, que precisa estar escrita antes do provisionamento: a URL `*.run.app` da
+API é **publicamente alcançável e não pode ser restringida por rede**. Isso reduz o
+endurecimento de rede antevisto em D-04 e faz do middleware de autorização
+(`api/src/http/plugins/authorization.ts`, §4.1 do AGENTS.md) **literalmente o único
+perímetro da aplicação** — não há segunda camada atrás dele, nem firewall, nem VPC,
+nem Firestore Rules como havia antes.
+
+Daí decorrem três obrigações operacionais, que entram na OS de provisionamento:
+1. Rate limiting e proteção contra força bruta **na própria API** (não existe camada de
+   rede para absorver abuso) — o login é o alvo óbvio.
+2. A rota `/api/health` não devolve nada sobre versão, schema ou estado do banco: ela é
+   pública na internet, não só para o Hosting.
+3. Nenhum endpoint administrativo ou de diagnóstico fica "protegido por ser interno".
+   Não existe interno.
+
+Se em algum momento o endurecimento de rede passar a ser requisito, a saída é trocar o
+rewrite por um Load Balancer com Cloud Armor na frente — o que custa a simplicidade de
+D-12 e reabre a questão de same-origin. **Não é decisão desta fase.**
+
+**Região do Supabase é decisão de ida só** (trocar exige migrar para projeto novo), então
+ela é escolhida explicitamente na OS de provisionamento, nunca por default.
 
 ### D-13 — Fastify + Zod
 Fastify pela maturidade, suporte TS de primeira classe, encapsulamento por plugin e hook
