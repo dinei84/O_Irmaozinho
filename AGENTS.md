@@ -81,16 +81,16 @@ divergentes dele, que é exatamente a dívida que esta refatoração existe para
    (+ docs/arquitetura/PLANO_REFATORACAO_BACKEND.md se a OS for do refactor;
     + PROJECT_SPEC.md se a OS mexer em UI/design; + docs/seguranca/ se mexer
     em pagamento, autorização ou renderização de conteúdo de usuário)
-3. CLI Agent cria `feature/os-XXX-slug` a partir de `develop` (ver §9.7) —
-   **antes de qualquer edição**, nunca em `main`
+3. CLI Agent cria `feature/os-XXX-slug` a partir de `release` (ver §9.7) —
+   **antes de qualquer edição**, nunca em `main` nem `release`
 4. CLI Agent executa seguindo os padrões deste documento
 5. CLI Agent verifica cada item do DoD da OS
 6. CLI Agent gera relatório de execução (commit message detalhada ou
    docs/execution-reports/EXECUTION_REPORT_[ID].md para trabalho grande — ver §6.3)
 7. CLI Agent commita código + relatório na branch da OS (não faz merge)
-8. CTO lê o relatório, revisa a branch, valida, faz merge para `develop`
-   (e depois para `main`, conforme cadência de §9.7), atualiza PROJECT_STATE.md e o
-   status da OS em docs/os/
+8. CTO lê o relatório, revisa a branch, valida, faz merge para `release`,
+   atualiza PROJECT_STATE.md e o status da OS em docs/os/.
+   A promoção `release` → `main` (publicação) é decisão do PO — ver §9.7
 9. CTO emite próxima OS
 ```
 
@@ -478,7 +478,7 @@ chore: remove dist/ do versionamento
 
 - **Um commit por intenção lógica concluída** — nunca acumular múltiplas correções/features não relacionadas em um commit.
 - Commit só após os itens do DoD daquela intenção estarem verificados (testes passando, build ok).
-- Branch de trabalho: ver §9.7 — nunca `main`, nunca `develop` direto.
+- Branch de trabalho: ver §9.7 — nunca `main`, nunca `release` direto.
 - **Nunca commitar segredos**: credenciais do Postgres, chaves do Supabase, tokens do
   Mercado Pago, service accounts do GCP. Confirmar o `.gitignore` antes de qualquer `git add`.
 
@@ -584,7 +584,8 @@ Sem a leitura desses documentos, **não iniciar a implementação**.
 
 Toda OS começa com:
 0. `git branch --show-current` — **deve ser `feature/os-XXX-slug`, nunca `main` nem
-   `develop` direto** (ver §9.7). Se não for, criar/trocar antes de tocar em qualquer arquivo.
+   `release` direto** (ver §9.7), e criada a partir de um `release` atualizado. Se não
+   for, criar/trocar antes de tocar em qualquer arquivo.
 1. Leitura de `PROJECT_STATE.md` para saber **quais fases do refactor já foram
    concluídas** — é o que define qual metade do §2.0 vale para esta OS.
 2. Suíte de testes do escopo da OS — output literal completo:
@@ -640,37 +641,54 @@ histórico permanente do repositório.
 
 ### 9.7 Branch de trabalho
 
+**Modelo adotado em 2026-12-31, por decisão do Product Owner.** Substitui o modelo
+anterior baseado em `develop`.
+
 ```
-main                     ← só recebe merge de develop, sempre testado e aprovado
-  ▲
-  │ merge (cadência: a cada OS aprovada, não em lote)
+main                     ← PRODUÇÃO. É o que está publicado para o usuário final.
+  ▲                        Só recebe merge de release, e só depois dos testes aprovados.
+  │ merge (após validação em release — decisão do PO)
   │
-develop                  ← integração; sempre no último estado aprovado
-  ▲
-  │ merge (após a OS individual ser revisada e aprovada pelo CTO)
+release                  ← candidato a produção. Onde os testes de tela e de
+  ▲                        aceitação acontecem. Toda modificação passa por aqui.
+  │ merge (após a OS ser revisada e aprovada pelo CTO)
   │
-feature/os-XXX-slug      ← 1 branch por OS, criada a partir de develop
+feature/os-XXX-slug      ← 1 branch por OS, criada a partir de RELEASE
 ```
+
+**`main` é produção.** Nada entra nela sem ter passado por `release` e sido validado.
+Não existe commit direto em `main`, nem do CTO, nem do PO, nem em documentação.
 
 **Passo zero, obrigatório, antes de qualquer edição de código:**
 ```bash
-git checkout develop && git pull --ff-only   # (ou apenas checkout, se só local)
+git checkout release && git pull --ff-only   # (ou apenas checkout, se só local)
 git checkout -b feature/os-XXX-slug          # ex.: feature/os-101-api-skeleton
 ```
-Nenhum CLI Agent começa a implementar uma OS com `main` como branch corrente — **checar
-`git branch --show-current` antes do primeiro `Write`/`Edit`** é parte do DoD de toda OS
-(ver também §9.1). Se o agente perceber, a qualquer momento, que está em `main`, para
-imediatamente, faz `git status` para não perder trabalho, e migra para a branch correta
-antes de continuar (checkout de uma branch nova no mesmo commit carrega as mudanças não
-commitadas sem risco).
 
-- **1 branch por OS**, criada a partir de `develop` — não a partir de `main`.
+**Sempre puxar `release` antes de criar a branch da OS.** Partir de um `release`
+desatualizado é o que gera conflito acumulado e merge sujo — e o agente não tem como
+perceber sozinho que está atrasado.
+
+Nenhum CLI Agent começa a implementar uma OS com `main` ou `release` como branch
+corrente — **checar `git branch --show-current` antes do primeiro `Write`/`Edit`** é
+parte do DoD de toda OS (ver também §9.1). Se o agente perceber, a qualquer momento, que
+está em `main` ou `release`, para imediatamente, faz `git status` para não perder
+trabalho, e migra para a branch correta antes de continuar (checkout de uma branch nova
+no mesmo commit carrega as mudanças não commitadas sem risco).
+
+- **1 branch por OS**, criada a partir de `release` — nunca a partir de `main`.
 - CLI Agent implementa, testa e commita na branch da OS. Ao final, a branch **não é
   mergeada pelo próprio agente** — fica pronta para o CTO revisar.
-- CTO revisa; se aprovado, faz merge para `develop` (`git merge --no-ff feature/os-XXX-slug`),
-  e a branch de feature pode ser removida.
-- Cadência de merge `develop` → `main`: **a cada OS aprovada**, não em lote.
+- CTO revisa; se aprovado, faz merge para `release`
+  (`git merge --no-ff feature/os-XXX-slug`), e a branch de feature pode ser removida.
+- **Promoção `release` → `main` é decisão do PO**, depois dos testes de tela e aceitação.
+  Não é automática por OS aprovada: o CTO aprova o código, o PO aprova a publicação.
 - **Dois agentes nunca compartilham branch nem arquivos** (§0.2).
+
+**`develop` está aposentada.** Não criar branch a partir dela, não mergear nela, não
+usá-la como referência. Permanece no repositório apenas como resíduo histórico; se ainda
+existir localmente ou no remoto, pode ser removida sem perda (foi verificado que não
+continha nada que `main` já não tivesse).
 
 ### 9.8 Decisões antes da OS
 

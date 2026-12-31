@@ -234,7 +234,7 @@ crítico inicial.
 | Esgotamento de conexões Cloud Run → Postgres | MÉDIA | Supavisor em transaction mode desde a Fase 1 (D-05) |
 | Chave do Supabase vazar para o bundle | MÉDIA | Regra de D-04 + verificação no CI de que `supabase` não aparece em `dist/` |
 | Fase 2 estabelecer um padrão ruim e ser copiada 2x | MÉDIA | Revisão de CTO mais rigorosa nessa fase; não iniciar Fases 3/4 antes da aprovação |
-| `develop` hoje está atrás de `main` | BAIXA | Sincronizar antes da Fase 0 |
+| Branch da OS criada a partir de `release` desatualizado | BAIXA | `git pull --ff-only` em `release` é passo zero do pré-flight (`AGENTS.md` §9.1/§9.7) |
 
 ---
 

@@ -55,7 +55,8 @@ CEO / CTO (Claude LLM)
 CLI Agents / Subagentes (Claude Code / Gemini / Codex)
     │ implementam, testam, commitam, reportam
     ▼
-Repositório Git — 1 branch por OS, merge para develop e depois main (`AGENTS.md` §9.7)
+Repositório Git — 1 branch por OS a partir de release; merge para release após
+    revisão do CTO; promoção release → main é decisão do PO (`AGENTS.md` §9.7)
 ```
 
 **Regra:** CLI Agents nunca decidem escopo. Dúvidas registradas no relatório e resolvidas pelo CTO na próxima OS.
