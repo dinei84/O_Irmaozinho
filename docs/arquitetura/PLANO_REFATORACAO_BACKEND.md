@@ -202,13 +202,17 @@ endurecimento de rede antevisto em D-04 e faz do middleware de autorização
 perímetro da aplicação** — não há segunda camada atrás dele, nem firewall, nem VPC,
 nem Firestore Rules como havia antes.
 
-Daí decorrem três obrigações operacionais, que entram na OS de provisionamento:
-1. Rate limiting e proteção contra força bruta **na própria API** (não existe camada de
-   rede para absorver abuso) — o login é o alvo óbvio.
-2. A rota `/api/health` não devolve nada sobre versão, schema ou estado do banco: ela é
-   pública na internet, não só para o Hosting.
-3. Nenhum endpoint administrativo ou de diagnóstico fica "protegido por ser interno".
-   Não existe interno.
+Daí decorrem três obrigações, duas delas **já cumpridas pela Fase 1** (conferido na
+revisão, não assumido):
+1. ✅ Rate limiting e proteção contra força bruta **na própria API** — não existe camada
+   de rede para absorver abuso. Implementado no login (`LOGIN_RATE_LIMIT_MAX` /
+   `LOGIN_RATE_LIMIT_WINDOW_MINUTES`), com teste dedicado em
+   `src/http/__tests__/loginRateLimit.test.ts`.
+2. ✅ `/api/health` não vaza infraestrutura: devolve só `{status, database}`, sem host,
+   versão, schema nem mensagem de driver. Ela é pública **na internet**, não só para o
+   Hosting.
+3. 🔲 **Permanece como regra para as próximas fases:** nenhum endpoint administrativo ou
+   de diagnóstico fica "protegido por ser interno". Não existe interno.
 
 Se em algum momento o endurecimento de rede passar a ser requisito, a saída é trocar o
 rewrite por um Load Balancer com Cloud Armor na frente — o que custa a simplicidade de
