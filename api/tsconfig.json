@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+
+    "outDir": "dist",
+
+    "strict": true,
+    "noImplicitAny": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "useUnknownInCatchVariables": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    "declaration": false,
+    "sourceMap": true,
+    "removeComments": false,
+    "forceConsistentCasingInFileNames": true,
+
+    // `true` por necessidade, NAO para mascarar erro nosso.
+    //
+    // O drizzle-orm publica os tipos de todos os dialetos que suporta (gel,
+    // mysql2, ...), e os .d.ts deles referenciam drivers que este projeto nao
+    // instala nem usa — dao ~200 erros TS2307/TS2420 dentro de node_modules.
+    // `skipLibCheck` pula a checagem de ARQUIVOS DE DECLARACAO de terceiros; o
+    // nosso codigo em src/ continua checado integralmente em `strict: true`,
+    // com noUncheckedIndexedAccess e exactOptionalPropertyTypes ligados.
+    // (OS_REFACTOR_001 proibe skipLibCheck que mascare erro do nosso codigo —
+    // nao e o caso: nenhum arquivo nosso e .d.ts.)
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "*.ts"]
+}
