@@ -188,6 +188,23 @@ Hosting → Cloud Run são limitadas e podem conflitar com a co-locação de reg
 por D-05. Verificar na Fase 1, antes de provisionar. Se conflitar, a escolha entre
 same-origin e latência é do PO.
 
+### D-13 — Fastify + Zod
+Fastify pela maturidade, suporte TS de primeira classe, encapsulamento por plugin e hook
+único de erro (serve `AGENTS.md` §3.2). Zod para validação no limite (§3.1). Descartados:
+Express (modelo de middleware antigo, TS fraco), NestJS (cerimônia que D-11 recusa), Hono
+(ótimo, mas ecossistema mais raso para API containerizada convencional), JSON Schema puro
+(menos ergonômico que Zod para o mesmo fim).
+
+### D-14 — Sessão opaca em cookie httpOnly, argon2id para senha
+Token opaco persistido em tabela `sessions`, não JWT. Dá revogação imediata e dispensa
+rotação de segredo — a escolha conservadora de `AGENTS.md` §8.1. Ao volume deste projeto,
+uma consulta indexada por requisição é irrelevante. Hash de senha com **argon2id**.
+
+### D-15 — `users.role` como enum do Postgres
+Não tabela de roles separada. Duas roles (`admin`/`user`) não justificam junção, e um enum
+numa coluna é tabela do mesmo jeito — satisfaz §4.3 sem cerimônia. Mesmo espírito de D-11:
+estrutura onde ela paga, não por simetria.
+
 ## 5. Fasamento
 
 Revisado após §2.3 itens 4 e 5. A Fase de auth, originalmente apontada como a mais
@@ -195,8 +212,8 @@ arriscada, deixou de ser: com um único usuário, migrar auth é recriar uma con
 
 | Fase | Escopo | Observação |
 |---|---|---|
-| **0** | Governança: reescrita de `AGENTS.md` e `PROJECT_CONTEXT.md`, fechamento de A-01..A-05, ADRs | Sem código. Bloqueia todas as outras |
-| **1** | Esqueleto: `api/` em TS, ports, Postgres + migrations, CI, testes de integração, **auth** | Auth sobe para cá: é barato com 1 usuário e tudo a jusante depende dele. Entrega `/health` + suíte verde |
+| **0** | ✅ **CONCLUÍDA** (2026-12-31) — `AGENTS.md` v2.0, `PROJECT_CONTEXT.md` v2.0, D-08..D-15, modelo de branches `release`/`main` | Sem código. Bloqueava todas as outras |
+| **1** | 📋 **OS EMITIDA** — `docs/os/OS_REFACTOR_001_ESQUELETO_API_AUTH.md`. Esqueleto `api/` em TS, ports, Postgres + migrations, CI, testes de integração, **auth** | Auth sobe para cá: é barato com 1 usuário e tudo a jusante depende dele. Entrega `/health` + suíte verde |
 | **2** | **`content` ponta a ponta** (artigos/crônicas) | **O molde.** Público, read-heavy, risco mínimo. Prova a cadeia inteira: DDL → repository → service → controller → client → página |
 | **3** | `comments` + `likes` | Resolve de quebra os contadores desnormalizados (`likesCount`/`commentsCount`): em Postgres some a classe inteira de bug de contador fora de sincronia |
 | **4** | Loja: `products`, `suppliers`, `orders`, pagamento | Loja desligada ⇒ dá para fazer certo: estoque em transação real, `orders` normalizado, gateway portado |
