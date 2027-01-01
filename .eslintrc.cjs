@@ -10,11 +10,13 @@
  *
  * OS_REFACTOR_002: o `src/` passou a ser TypeScript. O `override` de `.ts/.tsx`
  * no fim troca o parser para `@typescript-eslint/parser` nesses arquivos — o
- * parser padrão do ESLint não entende anotação de tipo. O `typescript-eslint`
- * (pacote unificado v8) está em devDependencies por exigência do DoD; em
- * `.eslintrc` quem é referenciado são os pacotes `@typescript-eslint/parser` e
- * `@typescript-eslint/eslint-plugin`, porque o pacote unificado só expõe API de
- * flat config (ESLint 9) — e este projeto está no ESLint 8 com `.eslintrc`.
+ * parser padrão do ESLint não entende anotação de tipo.
+ *
+ * Os pacotes usados são `@typescript-eslint/parser` e
+ * `@typescript-eslint/eslint-plugin`, separados. O pacote unificado
+ * `typescript-eslint` v8 só expõe API de flat config (ESLint 9), e este projeto
+ * está no ESLint 8 com `.eslintrc` — ele foi instalado e depois removido por não
+ * ser referenciado em lugar nenhum.
  */
 module.exports = {
     root: true,
