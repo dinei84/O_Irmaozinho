@@ -10,6 +10,7 @@ import LikeButton from '../components/features/likes/LikeButton';
 import CommentsSection from '../components/features/comments/CommentsSection';
 import TextToSpeechPlayer from '../components/features/textToSpeech/TextToSpeechPlayer';
 import HighlightableText from '../components/features/textToSpeech/HighlightableText';
+import type { Article } from '../types';
 
 const ReadingProgressBar = () => {
     const [progress, setProgress] = useState(0);
@@ -37,8 +38,8 @@ const ReadingProgressBar = () => {
 const ArticleDetail = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [article, setArticle] = useState(null);
-    const [relatedArticles, setRelatedArticles] = useState([]);
+    const [article, setArticle] = useState<Article | null>(null);
+    const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -50,11 +51,14 @@ const ArticleDetail = () => {
         try {
             setLoading(true);
             setError('');
-            const docRef = doc(db, 'content', id);
+            // `id` vem de `useParams`, que o tipa como `string | undefined`. A
+            // rota so casa com `/artigo/:id`, e sem `id` o codigo antigo
+            // chamaria `doc(db, 'content', undefined)` e quebraria igual.
+            const docRef = doc(db, 'content', id as string);
             const docSnap = await getDoc(docRef);
 
             if (docSnap.exists()) {
-                const articleData = { id: docSnap.id, ...docSnap.data() };
+                const articleData: Article = { id: docSnap.id, ...docSnap.data() };
                 setArticle(articleData);
 
                 if (articleData.category) {
@@ -65,7 +69,7 @@ const ArticleDetail = () => {
                         limit(4)
                     );
                     const querySnapshot = await getDocs(q);
-                    const related = querySnapshot.docs
+                    const related: Article[] = querySnapshot.docs
                         .map(doc => ({ id: doc.id, ...doc.data() }))
                         .filter(item => item.id !== id)
                         .slice(0, 3);
@@ -147,7 +151,7 @@ const ArticleDetail = () => {
                         {article.createdAt && (
                             <span className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary uppercase tracking-wider">
                                 <Calendar size={13} />
-                                {new Date(article.createdAt.seconds * 1000).toLocaleDateString('pt-BR', {
+                                {new Date(Number((article.createdAt as { seconds?: number }).seconds) * 1000).toLocaleDateString('pt-BR', {
                                     day: 'numeric',
                                     month: 'long',
                                     year: 'numeric'
@@ -205,7 +209,7 @@ const ArticleDetail = () => {
                                 className="w-full aspect-[16/9] object-cover"
                                 loading="lazy"
                                 decoding="async"
-                                onError={(e) => { e.target.style.display = 'none' }}
+                                onError={(e) => { e.currentTarget.style.display = 'none' }}
                             />
                         </div>
                     )}
@@ -253,7 +257,7 @@ const ArticleDetail = () => {
                                                 className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                                                 loading="lazy"
                                                 decoding="async"
-                                                onError={(e) => { e.target.src = 'https://placehold.co/800x450?text=Artigo' }}
+                                                onError={(e) => { e.currentTarget.src = 'https://placehold.co/800x450?text=Artigo' }}
                                             />
                                         </div>
                                     )}

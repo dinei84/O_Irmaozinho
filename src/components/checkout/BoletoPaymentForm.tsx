@@ -14,7 +14,9 @@ export interface BoletoData {
     pdfUrl?: string;
     barcode?: string;
     barcodeFormatted?: string;
-    dueDate?: number | { toMillis?: () => number; seconds?: number };
+    // `string` entra na uniao porque e o que `paymentService` declara devolver;
+    // os outros shapes sao os que este componente ja tratava em runtime.
+    dueDate?: number | string | { toMillis?: () => number; seconds?: number };
 }
 
 export interface BoletoPaymentFormProps {
@@ -63,12 +65,13 @@ const BoletoPaymentForm = ({ orderId, boletoData }: BoletoPaymentFormProps) => {
         if (!due) return null;
         
         let ms: number;
+        const dueObj = due as { toMillis?: () => number; seconds?: number };
         if (typeof due === 'number') {
             ms = due;
-        } else if (due?.toMillis && typeof due.toMillis === 'function') {
-            ms = due.toMillis();
-        } else if (due?.seconds) {
-            ms = due.seconds * 1000;
+        } else if (dueObj?.toMillis && typeof dueObj.toMillis === 'function') {
+            ms = dueObj.toMillis();
+        } else if (dueObj?.seconds) {
+            ms = dueObj.seconds * 1000;
         } else {
             return null;
         }

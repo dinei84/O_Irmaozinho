@@ -14,14 +14,21 @@ import {
 import Button from '../../components/ui/Button';
 import Card, { CardBody } from '../../components/ui/Card';
 import OrderCard from '../../components/orders/OrderCard';
+import type { OrderStats } from '../../services/orderService';
+import type { Order } from '../../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo).
+ */
 
 const OrdersManager = () => {
     const { currentUser } = useAuth();
     const navigate = useNavigate();
-    const [orders, setOrders] = useState([]);
-    const [stats, setStats] = useState(null);
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [stats, setStats] = useState<OrderStats | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState('all');
 
     useEffect(() => {
@@ -53,7 +60,7 @@ const OrdersManager = () => {
         }
     };
 
-    const formatCurrency = (value) => {
+    const formatCurrency = (value: number) => {
         return `R$ ${value.toFixed(2).replace('.', ',')}`;
     };
 

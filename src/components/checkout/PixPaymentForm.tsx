@@ -20,7 +20,9 @@ import type { Order } from '../../types';
 export interface PixData {
     qrCode?: string;
     qrCodeBase64?: string;
-    expiresAt?: number | { toMillis?: () => number };
+    // `string` entra na uniao porque e o que `paymentService` declara devolver;
+    // os outros shapes sao os que este componente ja tratava em runtime.
+    expiresAt?: number | string | { toMillis?: () => number };
 }
 
 export interface PixPaymentFormProps {

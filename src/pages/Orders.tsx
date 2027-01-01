@@ -5,13 +5,14 @@ import { getUserOrders } from '../services/orderService';
 import { Package, Loader2, AlertCircle, ShoppingBag } from 'lucide-react';
 import Button from '../components/ui/Button';
 import OrderCard from '../components/orders/OrderCard';
+import type { Order } from '../types';
 
 const Orders = () => {
     const { currentUser } = useAuth();
     const navigate = useNavigate();
-    const [orders, setOrders] = useState([]);
+    const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState('all');
 
     useEffect(() => {
@@ -27,7 +28,9 @@ const Orders = () => {
         try {
             setLoading(true);
             setError(null);
-            const userOrders = await getUserOrders(currentUser.uid);
+            // `loadOrders` so e chamado depois da guarda de `currentUser` no
+            // effect; sem o `!` o codigo antigo quebraria igual se nao houvesse.
+            const userOrders = await getUserOrders(currentUser!.uid);
             setOrders(userOrders);
         } catch (err) {
             console.error('Erro ao carregar pedidos:', err);

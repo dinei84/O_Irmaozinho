@@ -21,14 +21,26 @@ import Button from '../components/ui/Button';
 import Card, { CardBody } from '../components/ui/Card';
 import OrderStatusBadge from '../components/orders/OrderStatusBadge';
 import OrderTimeline from '../components/orders/OrderTimeline';
+import { errorMessage } from '../lib/errors';
+import type { Order, OrderItem } from '../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve os pedidos.
+ *
+ * Nota sobre os `!` no JSX: depois dos `return` de `loading` e de `error`, o
+ * componente le `order` sem guarda de nulo — e assim desde antes desta OS. Se
+ * `order` fosse nulo ali, o codigo antigo lancaria TypeError exatamente como o
+ * novo. Acrescentar uma guarda seria mudanca de comportamento (decisao 3 da OS).
+ */
 
 const OrderDetail = () => {
     const { orderId } = useParams();
     const { currentUser } = useAuth();
     const navigate = useNavigate();
-    const [order, setOrder] = useState(null);
+    const [order, setOrder] = useState<Order | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
 
@@ -45,14 +57,14 @@ const OrderDetail = () => {
         try {
             setLoading(true);
             setError(null);
-            const orderData = await getOrder(orderId);
+            const orderData = await getOrder(orderId as string);
             
             if (!orderData) {
                 setError('Pedido não encontrado');
                 return;
             }
 
-            if (orderData.userId !== currentUser.uid) {
+            if (orderData.userId !== currentUser!.uid) {
                 setError('Você não tem permissão para ver este pedido');
                 return;
             }
@@ -69,27 +81,28 @@ const OrderDetail = () => {
     const handleCancelOrder = async () => {
         try {
             setCancelling(true);
-            await cancelOrder(orderId, currentUser.uid);
+            await cancelOrder(orderId as string, currentUser!.uid);
             setShowCancelModal(false);
             await loadOrder();
         } catch (err) {
             console.error('Erro ao cancelar pedido:', err);
-            alert(err.message || 'Erro ao cancelar pedido. Tente novamente.');
+            alert(errorMessage(err) || 'Erro ao cancelar pedido. Tente novamente.');
         } finally {
             setCancelling(false);
         }
     };
 
-    const formatDate = (timestamp) => {
+    const formatDate = (timestamp: unknown) => {
         if (!timestamp) return 'Data não disponível';
         
-        let date;
-        if (timestamp?.toDate) {
-            date = timestamp.toDate();
-        } else if (timestamp?.seconds) {
-            date = new Date(timestamp.seconds * 1000);
+        const ts = timestamp as { toDate?: () => Date; seconds?: number };
+        let date: Date;
+        if (typeof ts?.toDate === 'function') {
+            date = ts.toDate();
+        } else if (ts?.seconds) {
+            date = new Date(ts.seconds * 1000);
         } else {
-            date = new Date(timestamp);
+            date = new Date(timestamp as string | number | Date);
         }
         
         return date.toLocaleDateString('pt-BR', {
@@ -101,17 +114,17 @@ const OrderDetail = () => {
         });
     };
 
-    const formatCurrency = (value) => {
+    const formatCurrency = (value: number) => {
         return `R$ ${value.toFixed(2).replace('.', ',')}`;
     };
 
-    const getPaymentMethodLabel = (method) => {
-        const labels = {
+    const getPaymentMethodLabel = (method?: string) => {
+        const labels: Record<string, string> = {
             pix: 'PIX',
             boleto: 'Boleto',
             credit_card: 'Cartão de Crédito'
         };
-        return labels[method] || method;
+        return (method ? labels[method] : undefined) || method;
     };
 
     if (loading) {
@@ -157,16 +170,16 @@ const OrderDetail = () => {
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                         <div>
                             <h1 className="text-4xl font-heading font-bold text-secondary mb-2">
-                                Pedido #{order.id.slice(-8).toUpperCase()}
+                                Pedido #{order!.id.slice(-8).toUpperCase()}
                             </h1>
                             <div className="flex items-center gap-2 text-text-secondary">
                                 <Calendar size={16} />
-                                {formatDate(order.createdAt)}
+                                {formatDate(order!.createdAt)}
                             </div>
                         </div>
                         <div className="flex flex-col md:flex-row items-start md:items-center gap-3">
-                            <OrderStatusBadge status={order.orderStatus} />
-                            {order.orderStatus === 'pending' && (
+                            <OrderStatusBadge status={order!.orderStatus} />
+                            {order!.orderStatus === 'pending' && (
                                 <button
                                     onClick={() => setShowCancelModal(true)}
                                     className="flex items-center gap-2 px-4 py-2 bg-pessego/30 text-primary border border-primary/30 rounded-lg hover:bg-pessego/50 transition-colors font-medium"
@@ -191,7 +204,7 @@ const OrderDetail = () => {
                                 </div>
 
                                 <div className="space-y-4">
-                                    {order.items?.map((item, index) => (
+                                    {order!.items?.map((item: OrderItem, index: number) => (
                                         <div key={index} className="flex gap-4 pb-4 border-b border-borda last:border-0">
                                             <div className="w-20 h-20 bg-areia rounded-lg flex items-center justify-center flex-shrink-0">
                                                 <Package className="text-text-secondary" size={32} />
@@ -204,7 +217,7 @@ const OrderDetail = () => {
                                                     Quantidade: {item.quantity}
                                                 </p>
                                                 <p className="text-sm font-semibold text-primary">
-                                                    {formatCurrency(item.price)} x {item.quantity} = {formatCurrency(item.subtotal)}
+                                                    {formatCurrency(item.price as number)} x {item.quantity} = {formatCurrency(item.subtotal as number)}
                                                 </p>
                                             </div>
                                         </div>
@@ -214,21 +227,21 @@ const OrderDetail = () => {
                                 <div className="mt-6 pt-6 border-t border-borda space-y-2">
                                     <div className="flex justify-between text-text-secondary">
                                         <span>Subtotal</span>
-                                        <span>{formatCurrency(order.subtotal)}</span>
+                                        <span>{formatCurrency(order!.subtotal as number)}</span>
                                     </div>
                                     <div className="flex justify-between text-text-secondary">
                                         <span>Frete</span>
-                                        <span>{order.shipping > 0 ? formatCurrency(order.shipping) : 'Grátis'}</span>
+                                        <span>{(order!.shipping as number) > 0 ? formatCurrency(order!.shipping as number) : 'Grátis'}</span>
                                     </div>
-                                    {order.discount > 0 && (
+                                    {(order!.discount as number) > 0 && (
                                         <div className="flex justify-between text-green-600">
                                             <span>Desconto</span>
-                                            <span>- {formatCurrency(order.discount)}</span>
+                                            <span>- {formatCurrency(order!.discount as number)}</span>
                                         </div>
                                     )}
                                     <div className="flex justify-between text-xl font-bold text-secondary pt-2 border-t border-borda">
                                         <span>Total</span>
-                                        <span className="text-primary">{formatCurrency(order.finalTotal)}</span>
+                                        <span className="text-primary">{formatCurrency(order!.finalTotal as number)}</span>
                                     </div>
                                 </div>
                             </CardBody>
@@ -242,7 +255,7 @@ const OrderDetail = () => {
                                         Histórico do Pedido
                                     </h2>
                                 </div>
-                                <OrderTimeline order={order} />
+                                <OrderTimeline order={order!} />
                             </CardBody>
                         </Card>
                     </div>
@@ -261,18 +274,18 @@ const OrderDetail = () => {
                                     <div>
                                         <p className="text-xs text-text-secondary mb-1">Método</p>
                                         <p className="font-semibold text-secondary">
-                                            {getPaymentMethodLabel(order.payment?.method)}
+                                            {getPaymentMethodLabel(order!.payment?.method)}
                                         </p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-text-secondary mb-1">Status</p>
-                                        <OrderStatusBadge status={order.payment?.status} />
+                                        <OrderStatusBadge status={order!.payment?.status} />
                                     </div>
-                                    {order.payment?.gatewayTransactionId && (
+                                    {order!.payment?.gatewayTransactionId && (
                                         <div>
                                             <p className="text-xs text-text-secondary mb-1">ID da Transação</p>
                                             <p className="text-sm font-mono text-secondary break-all">
-                                                {order.payment.gatewayTransactionId}
+                                                {order!.payment.gatewayTransactionId}
                                             </p>
                                         </div>
                                     )}
@@ -295,7 +308,7 @@ const OrderDetail = () => {
                                         <div>
                                             <p className="text-xs text-text-secondary">Nome</p>
                                             <p className="text-sm font-medium text-secondary">
-                                                {order.customer?.name}
+                                                {order!.customer?.name}
                                             </p>
                                         </div>
                                     </div>
@@ -304,17 +317,17 @@ const OrderDetail = () => {
                                         <div>
                                             <p className="text-xs text-text-secondary">Email</p>
                                             <p className="text-sm font-medium text-secondary break-all">
-                                                {order.customer?.email}
+                                                {order!.customer?.email}
                                             </p>
                                         </div>
                                     </div>
-                                    {order.customer?.phone && (
+                                    {order!.customer?.phone && (
                                         <div className="flex items-start gap-2">
                                             <Phone size={16} className="text-text-secondary mt-1" />
                                             <div>
                                                 <p className="text-xs text-text-secondary">Telefone</p>
                                                 <p className="text-sm font-medium text-secondary">
-                                                    {order.customer.phone}
+                                                    {order!.customer.phone}
                                                 </p>
                                             </div>
                                         </div>
@@ -333,19 +346,19 @@ const OrderDetail = () => {
                                 </div>
 
                                 <div className="text-sm text-secondary space-y-1">
-                                    <p>{order.shippingAddress?.street}</p>
-                                    {order.shippingAddress?.complement && (
-                                        <p>{order.shippingAddress.complement}</p>
+                                    <p>{order!.shippingAddress?.street}</p>
+                                    {order!.shippingAddress?.complement && (
+                                        <p>{order!.shippingAddress.complement}</p>
                                     )}
                                     <p>
-                                        {order.shippingAddress?.neighborhood} - {order.shippingAddress?.city}/{order.shippingAddress?.state}
+                                        {order!.shippingAddress?.neighborhood} - {order!.shippingAddress?.city}/{order!.shippingAddress?.state}
                                     </p>
-                                    <p>CEP: {order.shippingAddress?.zipCode}</p>
+                                    <p>CEP: {order!.shippingAddress?.zipCode}</p>
                                 </div>
                             </CardBody>
                         </Card>
 
-                        {order.tracking && (
+                        {order!.tracking && (
                             <Card>
                                 <CardBody className="p-6">
                                     <div className="flex items-center gap-2 mb-4">
@@ -357,7 +370,7 @@ const OrderDetail = () => {
                                     <div>
                                         <p className="text-xs text-text-secondary mb-1">Código de Rastreio</p>
                                         <p className="text-sm font-mono font-semibold text-secondary">
-                                            {order.tracking}
+                                            {order!.tracking}
                                         </p>
                                     </div>
                                 </CardBody>

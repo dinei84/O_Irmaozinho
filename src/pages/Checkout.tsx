@@ -16,6 +16,35 @@ import BoletoPaymentForm from '../components/checkout/BoletoPaymentForm';
 import CardPaymentForm from '../components/checkout/CardPaymentForm';
 import { createOrder } from '../services/orderService';
 import { createPixPaymentIntent, createBoletoPaymentIntent } from '../services/paymentService';
+import { errorMessage } from '../lib/errors';
+import type { CustomerFormData } from '../components/checkout/CustomerDataForm';
+import type { ShippingAddressFormData } from '../components/checkout/ShippingAddressForm';
+import type { BoletoData } from '../components/checkout/BoletoPaymentForm';
+import type { PixData } from '../components/checkout/PixPaymentForm';
+import type { Order } from '../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+
+/**
+ * O estado `error` desta tela guarda OU uma string OU um objeto com dados para
+ * o botao de "tentar de novo". A uniao descreve o que o codigo ja fazia — os
+ * ramos `typeof error === 'string'` e `typeof error === 'object'` no JSX sao
+ * anteriores a esta OS.
+ */
+type CheckoutError =
+    | string
+    | {
+        message: string;
+        orderId?: string;
+        paymentMethod?: string;
+        canRetry?: boolean;
+    };
+
+/** Erros por campo do formulario de checkout. */
+type CheckoutFieldErrors = Record<string, string>;
 
 const Checkout = () => {
     const { cartItems, cartTotal, cartCount, clearCart } = useCart();
@@ -24,19 +53,19 @@ const Checkout = () => {
 
     // Estados do formulário
     const [step, setStep] = useState(1); // 1: Dados, 2: Endereço, 3: Pagamento, 4: Confirmação
-    const [customerData, setCustomerData] = useState(null);
-    const [shippingAddress, setShippingAddress] = useState(null);
+    const [customerData, setCustomerData] = useState<CustomerFormData | null>(null);
+    const [shippingAddress, setShippingAddress] = useState<ShippingAddressFormData | null>(null);
     const [paymentMethod, setPaymentMethod] = useState('pix');
-    const [errors, setErrors] = useState({});
-    
+    const [errors, setErrors] = useState<CheckoutFieldErrors>({});
+
     // Estados do pedido
-    const [orderId, setOrderId] = useState(null);
-    const [orderData, setOrderData] = useState(null);
-    const [pixData, setPixData] = useState(null);
-    const [boletoData, setBoletoData] = useState(null);
+    const [orderId, setOrderId] = useState<string | null>(null);
+    const [orderData, setOrderData] = useState<Order | null>(null);
+    const [pixData, setPixData] = useState<PixData | null>(null);
+    const [boletoData, setBoletoData] = useState<BoletoData | null>(null);
     const [orderTotal, setOrderTotal] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<CheckoutError | null>(null);
 
     // Redirecionar se não estiver logado
     React.useEffect(() => {
@@ -67,7 +96,7 @@ const Checkout = () => {
 
     // Step 3: telas de pagamento (PIX, Boleto ou Cartão)
     if (orderId && step === 3) {
-        const titles = {
+        const titles: Record<string, string> = {
             pix: 'Pagamento PIX',
             boleto: 'Pagamento por Boleto',
             credit_card: 'Pagamento com Cartão'
@@ -111,7 +140,7 @@ const Checkout = () => {
                             orderId={orderId}
                             amount={orderTotal}
                             customer={{ name: customerData?.name, document: customerData?.document }}
-                            onError={(err) => setError(err?.message || 'Erro no pagamento.')}
+                            onError={(err) => setError(errorMessage(err) || 'Erro no pagamento.')}
                         />
                     )}
                 </div>
@@ -121,7 +150,7 @@ const Checkout = () => {
 
     // Validar formulário antes de avançar
     const validateStep = () => {
-        const newErrors = {};
+        const newErrors: CheckoutFieldErrors = {};
 
         if (step === 1) {
             // Validar dados do cliente
@@ -198,11 +227,11 @@ const Checkout = () => {
             // Criar pedido no servidor
             const result = await createOrder({
                 items: orderItems,
-                customer: customerData,
+                customer: customerData as unknown as Record<string, unknown>,
                 shippingAddress: {
                     ...shippingAddress,
-                    street: `${shippingAddress.street}, ${shippingAddress.number}`,
-                    complement: shippingAddress.complement || ''
+                    street: `${shippingAddress!.street}, ${shippingAddress!.number}`,
+                    complement: shippingAddress!.complement || ''
                 },
                 paymentMethod
             });
@@ -259,7 +288,7 @@ const Checkout = () => {
             }
         } catch (err) {
             console.error('Erro ao criar pedido:', err);
-            setError(err.message || 'Erro ao criar pedido. Por favor, tente novamente.');
+            setError(errorMessage(err) || 'Erro ao criar pedido. Por favor, tente novamente.');
         } finally {
             setLoading(false);
         }
@@ -321,10 +350,10 @@ const Checkout = () => {
                         <div className="flex items-start gap-3 mb-3">
                             <AlertCircle className="text-red-600 flex-shrink-0 mt-0.5" size={20} />
                             <p className="text-sm text-red-800 flex-1">
-                                {typeof error === 'string' ? error : error.message}
+                                {typeof error === 'string' ? error : error!.message}
                             </p>
                         </div>
-                        {typeof error === 'object' && error.canRetry && (
+                        {typeof error === 'object' && error !== null && error.canRetry && (
                             <div className="flex gap-2 mt-3">
                                 <Button
                                     variant="outline"
@@ -334,7 +363,7 @@ const Checkout = () => {
                                         setLoading(true);
                                         try {
                                             if (error.paymentMethod === 'pix') {
-                                                const pixResult = await createPixPaymentIntent(error.orderId);
+                                                const pixResult = await createPixPaymentIntent(error.orderId as string);
                                                 setPixData({
                                                     qrCode: pixResult.qrCode,
                                                     qrCodeBase64: pixResult.qrCodeBase64,
@@ -342,7 +371,7 @@ const Checkout = () => {
                                                 });
                                                 setStep(3);
                                             } else if (error.paymentMethod === 'boleto') {
-                                                const boletoResult = await createBoletoPaymentIntent(error.orderId);
+                                                const boletoResult = await createBoletoPaymentIntent(error.orderId as string);
                                                 setBoletoData({
                                                     pdfUrl: boletoResult.pdfUrl,
                                                     barcode: boletoResult.barcode,
@@ -352,7 +381,7 @@ const Checkout = () => {
                                                 setStep(3);
                                             }
                                         } catch (err) {
-                                            setError({ ...error, message: err.message });
+                                            setError({ ...error, message: errorMessage(err) as string });
                                         } finally {
                                             setLoading(false);
                                         }
@@ -434,7 +463,7 @@ const Checkout = () => {
                                                         loading="lazy"
                                                         decoding="async"
                                                         onError={(e) => {
-                                                            e.target.src = 'https://placehold.co/200x200?text=Produto';
+                                                            e.currentTarget.src = 'https://placehold.co/200x200?text=Produto';
                                                         }}
                                                     />
                                                 ) : (
@@ -451,7 +480,7 @@ const Checkout = () => {
                                                     Qtd: {item.quantity}
                                                 </p>
                                                 <p className="font-semibold text-primary text-sm">
-                                                    R$ {(item.price * item.quantity).toFixed(2).replace('.', ',')}
+                                                    R$ {(Number(item.price) * item.quantity).toFixed(2).replace('.', ',')}
                                                 </p>
                                             </div>
                                         </div>

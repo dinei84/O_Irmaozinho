@@ -6,10 +6,11 @@ import { ArrowRight, Heart } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Card, { CardBody } from '../components/ui/Card';
 import { stripHtml } from '../lib/stringUtils';
+import type { Article } from '../types';
 
 const Home = () => {
-    const [featuredArticle, setFeaturedArticle] = useState(null);
-    const [latestArticles, setLatestArticles] = useState([]);
+    const [featuredArticle, setFeaturedArticle] = useState<Article | null>(null);
+    const [latestArticles, setLatestArticles] = useState<Article[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -25,13 +26,13 @@ const Home = () => {
                 limit(7)
             );
             const querySnapshot = await getDocs(q);
-            const articles = querySnapshot.docs.map(doc => ({
+            const articles: Article[] = querySnapshot.docs.map(doc => ({
                 id: doc.id,
                 ...doc.data()
             }));
 
             if (articles.length > 0) {
-                setFeaturedArticle(articles[0]);
+                setFeaturedArticle(articles[0] ?? null);
                 setLatestArticles(articles.slice(1));
             }
         } catch (err) {
@@ -41,13 +42,14 @@ const Home = () => {
         }
     }
 
-    const getArticleLink = (article) =>
+    const getArticleLink = (article: Article) =>
         `/${article.category === 'Crônicas' ? 'cronica' : 'artigo'}/${article.id}`;
 
-    const formatDate = (timestamp) => {
+    const formatDate = (timestamp: unknown): string => {
         if (!timestamp) return '';
-        const seconds = timestamp.seconds || timestamp._seconds || timestamp;
-        return new Date(seconds * 1000).toLocaleDateString('pt-BR');
+        const ts = timestamp as { seconds?: number; _seconds?: number };
+        const seconds = ts.seconds || ts._seconds || timestamp;
+        return new Date(Number(seconds) * 1000).toLocaleDateString('pt-BR');
     };
 
     return (
@@ -151,7 +153,7 @@ const Home = () => {
                                                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                                                 loading="lazy"
                                                 decoding="async"
-                                                onError={(e) => { e.target.src = 'https://placehold.co/800x450?text=O+Irmaozinho' }}
+                                                onError={(e) => { e.currentTarget.src = 'https://placehold.co/800x450?text=O+Irmaozinho' }}
                                             />
                                         </div>
                                         <CardBody className="flex flex-col flex-grow gap-3">

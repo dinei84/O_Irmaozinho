@@ -19,6 +19,17 @@ import Card, { CardBody } from '../../components/ui/Card';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge';
 import OrderTimeline from '../../components/orders/OrderTimeline';
 import { getOrder, adminUpdateOrder } from '../../services/orderService';
+import { errorMessage } from '../../lib/errors';
+import type { AdminOrderPatch } from '../../services/orderService';
+import type { Order, OrderItem } from '../../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve os pedidos.
+ *
+ * Nota sobre os `!` no JSX: depois dos `return` de `loading` e de `error`, o
+ * componente le `order` sem guarda de nulo, e assim era antes desta OS.
+ */
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
 
@@ -27,9 +38,9 @@ const OrderDetailAdmin = () => {
     const { currentUser } = useAuth();
     const navigate = useNavigate();
 
-    const [order, setOrder] = useState(null);
+    const [order, setOrder] = useState<Order | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
 
     const [saving, setSaving] = useState(false);
     const [draftStatus, setDraftStatus] = useState('pending');
@@ -58,7 +69,7 @@ const OrderDetailAdmin = () => {
         try {
             setLoading(true);
             setError(null);
-            const data = await getOrder(orderId);
+            const data = await getOrder(orderId as string);
             if (!data) {
                 setError('Pedido não encontrado');
                 setOrder(null);
@@ -76,12 +87,13 @@ const OrderDetailAdmin = () => {
         }
     };
 
-    const formatDate = (timestamp) => {
+    const formatDate = (timestamp: unknown) => {
         if (!timestamp) return 'Data não disponível';
-        let date;
-        if (timestamp?.toDate) date = timestamp.toDate();
-        else if (timestamp?.seconds) date = new Date(timestamp.seconds * 1000);
-        else date = new Date(timestamp);
+        const ts = timestamp as { toDate?: () => Date; seconds?: number };
+        let date: Date;
+        if (typeof ts?.toDate === 'function') date = ts.toDate();
+        else if (ts?.seconds) date = new Date(ts.seconds * 1000);
+        else date = new Date(timestamp as string | number | Date);
         return date.toLocaleDateString('pt-BR', {
             day: '2-digit',
             month: '2-digit',
@@ -91,18 +103,18 @@ const OrderDetailAdmin = () => {
         });
     };
 
-    const formatCurrency = (value) => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}`;
+    const formatCurrency = (value: unknown) => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}`;
 
-    const getPaymentMethodLabel = (method) => {
-        const labels = { pix: 'PIX', boleto: 'Boleto', credit_card: 'Cartão de Crédito' };
-        return labels[method] || method || '—';
+    const getPaymentMethodLabel = (method?: string) => {
+        const labels: Record<string, string> = { pix: 'PIX', boleto: 'Boleto', credit_card: 'Cartão de Crédito' };
+        return (method ? labels[method] : undefined) || method || '—';
     };
 
     const handleSave = async () => {
         if (!order || !currentUser) return;
         setSaving(true);
         try {
-            const patch = {
+            const patch: AdminOrderPatch = {
                 orderStatus: draftStatus,
                 tracking: draftTracking ? String(draftTracking).trim() : null,
                 internalNotes: draftInternalNotes ? String(draftInternalNotes).trim() : null
@@ -111,7 +123,7 @@ const OrderDetailAdmin = () => {
             await loadOrder();
         } catch (err) {
             console.error('Erro ao salvar alterações (admin):', err);
-            alert(err?.message || 'Erro ao salvar alterações. Tente novamente.');
+            alert(errorMessage(err) || 'Erro ao salvar alterações. Tente novamente.');
         } finally {
             setSaving(false);
         }
@@ -161,15 +173,15 @@ const OrderDetailAdmin = () => {
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                         <div>
                             <h1 className="text-4xl font-heading font-bold text-secondary mb-2">
-                                Pedido #{order.id.slice(-8).toUpperCase()}
+                                Pedido #{order!.id.slice(-8).toUpperCase()}
                             </h1>
                             <div className="flex items-center gap-2 text-text-secondary">
                                 <Calendar size={16} />
-                                {formatDate(order.createdAt)}
+                                {formatDate(order!.createdAt)}
                             </div>
                         </div>
                         <div className="flex items-center gap-3">
-                            <OrderStatusBadge status={order.orderStatus} />
+                            <OrderStatusBadge status={order!.orderStatus} />
                             <button
                                 onClick={handleSave}
                                 disabled={!canSave || saving}
@@ -196,7 +208,7 @@ const OrderDetailAdmin = () => {
                                 </div>
 
                                 <div className="space-y-4">
-                                    {order.items?.map((item, index) => (
+                                    {order!.items?.map((item: OrderItem, index: number) => (
                                         <div
                                             key={index}
                                             className="flex gap-4 pb-4 border-b border-gray-200 last:border-0"
@@ -226,21 +238,21 @@ const OrderDetailAdmin = () => {
                                 <div className="mt-6 pt-6 border-t border-gray-200 space-y-2">
                                     <div className="flex justify-between text-text-secondary">
                                         <span>Subtotal</span>
-                                        <span>{formatCurrency(order.subtotal)}</span>
+                                        <span>{formatCurrency(order!.subtotal)}</span>
                                     </div>
                                     <div className="flex justify-between text-text-secondary">
                                         <span>Frete</span>
-                                        <span>{Number(order.shipping || 0) > 0 ? formatCurrency(order.shipping) : 'Grátis'}</span>
+                                        <span>{Number(order!.shipping || 0) > 0 ? formatCurrency(order!.shipping) : 'Grátis'}</span>
                                     </div>
-                                    {Number(order.discount || 0) > 0 && (
+                                    {Number(order!.discount || 0) > 0 && (
                                         <div className="flex justify-between text-green-600">
                                             <span>Desconto</span>
-                                            <span>- {formatCurrency(order.discount)}</span>
+                                            <span>- {formatCurrency(order!.discount)}</span>
                                         </div>
                                     )}
                                     <div className="flex justify-between text-xl font-bold text-secondary pt-2 border-t border-gray-200">
                                         <span>Total</span>
-                                        <span className="text-primary">{formatCurrency(order.finalTotal)}</span>
+                                        <span className="text-primary">{formatCurrency(order!.finalTotal)}</span>
                                     </div>
                                 </div>
                             </CardBody>
@@ -252,7 +264,7 @@ const OrderDetailAdmin = () => {
                                     <FileText className="text-primary" size={24} />
                                     <h2 className="text-xl font-heading font-bold text-secondary">Histórico do Pedido</h2>
                                 </div>
-                                <OrderTimeline order={order} />
+                                <OrderTimeline order={order!} />
                             </CardBody>
                         </Card>
                     </div>
@@ -265,11 +277,11 @@ const OrderDetailAdmin = () => {
                                     <h2 className="text-xl font-heading font-bold text-secondary">Cliente</h2>
                                 </div>
                                 <div className="space-y-2 text-sm text-secondary">
-                                    <p><span className="text-text-secondary">Nome:</span> {order.customer?.name || '—'}</p>
-                                    <p><span className="text-text-secondary">Email:</span> {order.customer?.email || '—'}</p>
-                                    <p><span className="text-text-secondary">UserId:</span> {order.userId || '—'}</p>
-                                    {order.customer?.document && (
-                                        <p><span className="text-text-secondary">Documento:</span> {order.customer.document}</p>
+                                    <p><span className="text-text-secondary">Nome:</span> {order!.customer?.name || '—'}</p>
+                                    <p><span className="text-text-secondary">Email:</span> {order!.customer?.email || '—'}</p>
+                                    <p><span className="text-text-secondary">UserId:</span> {order!.userId || '—'}</p>
+                                    {order!.customer?.document && (
+                                        <p><span className="text-text-secondary">Documento:</span> {order!.customer.document}</p>
                                     )}
                                 </div>
                             </CardBody>
@@ -282,13 +294,13 @@ const OrderDetailAdmin = () => {
                                     <h2 className="text-xl font-heading font-bold text-secondary">Endereço</h2>
                                 </div>
                                 <div className="text-sm text-secondary space-y-1">
-                                    <p>{order.shippingAddress?.street || '—'}</p>
-                                    {order.shippingAddress?.complement && <p>{order.shippingAddress.complement}</p>}
+                                    <p>{order!.shippingAddress?.street || '—'}</p>
+                                    {order!.shippingAddress?.complement && <p>{order!.shippingAddress.complement}</p>}
                                     <p>
-                                        {order.shippingAddress?.neighborhood || '—'} - {order.shippingAddress?.city || '—'}/
-                                        {order.shippingAddress?.state || '—'}
+                                        {order!.shippingAddress?.neighborhood || '—'} - {order!.shippingAddress?.city || '—'}/
+                                        {order!.shippingAddress?.state || '—'}
                                     </p>
-                                    <p>CEP: {order.shippingAddress?.zipCode || '—'}</p>
+                                    <p>CEP: {order!.shippingAddress?.zipCode || '—'}</p>
                                 </div>
                             </CardBody>
                         </Card>
@@ -303,16 +315,16 @@ const OrderDetailAdmin = () => {
                                 <div className="space-y-3">
                                     <div>
                                         <p className="text-xs text-text-secondary mb-1">Método</p>
-                                        <p className="font-semibold text-secondary">{getPaymentMethodLabel(order.payment?.method)}</p>
+                                        <p className="font-semibold text-secondary">{getPaymentMethodLabel(order!.payment?.method)}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-text-secondary mb-1">Status</p>
-                                        <OrderStatusBadge status={order.payment?.status} />
+                                        <OrderStatusBadge status={order!.payment?.status} />
                                     </div>
-                                    {order.payment?.gatewayPaymentId && (
+                                    {order!.payment?.gatewayPaymentId && (
                                         <div>
                                             <p className="text-xs text-text-secondary mb-1">Gateway Payment ID</p>
-                                            <p className="text-sm font-mono text-secondary break-all">{order.payment.gatewayPaymentId}</p>
+                                            <p className="text-sm font-mono text-secondary break-all">{order!.payment.gatewayPaymentId}</p>
                                         </div>
                                     )}
                                 </div>
