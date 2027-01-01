@@ -14,18 +14,6 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
-
-    // ANDAIME DA OS_REFACTOR_002 — REMOVER NO ULTIMO COMMIT DA OS.
-    // A conversao acontece camada a camada (lib -> services -> contexts/hooks ->
-    // components -> pages -> testes), um commit por camada. Enquanto ela corre,
-    // um modulo ja em `.ts` importa modulos que ainda sao `.js`, e sem `allowJs`
-    // o tsc nao resolve esse import ("Cannot find module"). `checkJs` fica
-    // desligado: o `.js` ainda nao convertido e resolvido, nao checado.
-    // A decisao 5 da OS e explicita: `allowJs` nao sobrevive ao fim da OS, e o
-    // estado final e zero `.js`/`.jsx` em `src/`.
-    "allowJs": true,
-    "checkJs": false,
-
     "noEmit": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
