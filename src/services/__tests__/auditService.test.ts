@@ -7,6 +7,7 @@ import {
     logSupplierAction
 } from '../auditService';
 import { db } from '../../lib/firebase';
+import { asMock } from '../../test/asMock';
 
 vi.mock('firebase/firestore', async () => {
     const actual = await vi.importActual('firebase/firestore');
@@ -38,7 +39,7 @@ describe('auditService', () => {
             value: 'Mozilla/5.0 Test',
             writable: true
         });
-        collection.mockReturnValue(mockCollectionRef);
+        asMock(collection).mockReturnValue(mockCollectionRef);
     });
 
     describe('AUDIT_ACTIONS', () => {
@@ -58,7 +59,7 @@ describe('auditService', () => {
 
     describe('logArticleAction', () => {
         it('deve registrar ação de auditoria para artigo', async () => {
-            addDoc.mockResolvedValue();
+            asMock(addDoc).mockResolvedValue(undefined);
 
             await logArticleAction(
                 AUDIT_ACTIONS.ARTICLE_CREATED,
@@ -81,7 +82,7 @@ describe('auditService', () => {
         });
 
         it('deve usar metadata vazio quando não fornecido', async () => {
-            addDoc.mockResolvedValue();
+            asMock(addDoc).mockResolvedValue(undefined);
 
             await logArticleAction(
                 AUDIT_ACTIONS.ARTICLE_UPDATED,
@@ -97,7 +98,7 @@ describe('auditService', () => {
 
         it('não deve lançar erro quando addDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            addDoc.mockRejectedValue(mockError);
+            asMock(addDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(
@@ -115,7 +116,7 @@ describe('auditService', () => {
 
     describe('logProductAction', () => {
         it('deve registrar ação de auditoria para produto', async () => {
-            addDoc.mockResolvedValue();
+            asMock(addDoc).mockResolvedValue(undefined);
 
             await logProductAction(
                 AUDIT_ACTIONS.PRODUCT_CREATED,
@@ -138,7 +139,7 @@ describe('auditService', () => {
 
         it('não deve lançar erro quando addDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            addDoc.mockRejectedValue(mockError);
+            asMock(addDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(
@@ -151,7 +152,7 @@ describe('auditService', () => {
 
     describe('logSupplierAction', () => {
         it('deve registrar ação de auditoria para fornecedor', async () => {
-            addDoc.mockResolvedValue();
+            asMock(addDoc).mockResolvedValue(undefined);
 
             await logSupplierAction(
                 AUDIT_ACTIONS.SUPPLIER_CREATED,
@@ -174,7 +175,7 @@ describe('auditService', () => {
 
         it('não deve lançar erro quando addDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            addDoc.mockRejectedValue(mockError);
+            asMock(addDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(

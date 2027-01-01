@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CommentItem from '../CommentItem';
+import { asMock } from '../../../../test/asMock';
 
 describe('CommentItem', () => {
     const mockComment = {
@@ -135,7 +136,7 @@ describe('CommentItem', () => {
 
     it('deve chamar onDelete quando botão excluir for clicado', async () => {
         const user = userEvent.setup();
-        mockOnDelete.mockResolvedValue();
+        asMock(mockOnDelete).mockResolvedValue(undefined);
 
         render(
             <CommentItem
@@ -155,7 +156,7 @@ describe('CommentItem', () => {
 
     it('não deve chamar onDelete se usuário cancelar confirmação', async () => {
         const user = userEvent.setup();
-        window.confirm.mockReturnValue(false);
+        asMock(window.confirm).mockReturnValue(false);
 
         render(
             <CommentItem
@@ -230,7 +231,7 @@ describe('CommentItem', () => {
 
     it('deve chamar onEdit quando salvar edição', async () => {
         const user = userEvent.setup();
-        mockOnEdit.mockResolvedValue();
+        asMock(mockOnEdit).mockResolvedValue(undefined);
 
         render(
             <CommentItem

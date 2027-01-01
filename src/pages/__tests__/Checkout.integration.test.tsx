@@ -7,6 +7,7 @@ import { useCart } from '../../contexts/CartContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { createOrder } from '../../services/orderService';
 import { createPixPaymentIntent, createBoletoPaymentIntent } from '../../services/paymentService';
+import { asMock } from '../../test/asMock';
 
 // Mock contexts
 vi.mock('../../contexts/CartContext');
@@ -66,13 +67,13 @@ describe('Checkout - Integração', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        useCart.mockReturnValue({
+        asMock(useCart).mockReturnValue({
             cartItems: mockCartItems,
             cartTotal: mockCartTotal,
             cartCount: mockCartCount,
             clearCart: vi.fn()
         });
-        useAuth.mockReturnValue({
+        asMock(useAuth).mockReturnValue({
             currentUser: mockCurrentUser
         });
     });
@@ -122,8 +123,8 @@ describe('Checkout - Integração', () => {
             };
 
             // R-08: o pedido é criado no servidor; o cliente não envia preço.
-            createOrder.mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
-            createPixPaymentIntent.mockResolvedValue(mockPixData);
+            asMock(createOrder).mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
+            asMock(createPixPaymentIntent).mockResolvedValue(mockPixData);
 
             renderCheckout();
 
@@ -169,8 +170,8 @@ describe('Checkout - Integração', () => {
                 dueDate: Date.now() + 3 * 24 * 60 * 60 * 1000
             };
 
-            createOrder.mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
-            createBoletoPaymentIntent.mockResolvedValue(mockBoletoData);
+            asMock(createOrder).mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
+            asMock(createBoletoPaymentIntent).mockResolvedValue(mockBoletoData);
 
             renderCheckout();
 
@@ -241,7 +242,7 @@ describe('Checkout - Integração', () => {
     describe('Tratamento de Erros', () => {
         it('deve exibir erro se criação do pedido falhar', async () => {
             const mockError = new Error('Erro ao criar pedido');
-            createOrder.mockRejectedValue(mockError);
+            asMock(createOrder).mockRejectedValue(mockError);
 
             renderCheckout();
 
@@ -257,8 +258,8 @@ describe('Checkout - Integração', () => {
         it('deve exibir botão "Tentar Novamente" se pagamento PIX falhar', async () => {
             const mockOrderId = 'order123';
             const mockError = new Error('Erro ao processar pagamento');
-            createOrder.mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
-            createPixPaymentIntent.mockRejectedValue(mockError);
+            asMock(createOrder).mockResolvedValue({ orderId: mockOrderId, finalTotal: mockCartTotal });
+            asMock(createPixPaymentIntent).mockRejectedValue(mockError);
 
             renderCheckout();
 

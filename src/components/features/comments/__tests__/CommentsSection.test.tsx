@@ -13,6 +13,9 @@ import {
     deleteComment
 } from '../../../../services/commentService';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { asMock } from '../../../../test/asMock';
+import type { ReactNode } from 'react';
+import type { User } from 'firebase/auth';
 
 vi.mock('../../../../services/commentService', () => ({
     getComments: vi.fn(),
@@ -23,7 +26,7 @@ vi.mock('../../../../services/commentService', () => ({
 }));
 
 vi.mock('../../../../contexts/AuthContext', () => ({
-    AuthProvider: ({ children }) => children,
+    AuthProvider: ({ children }: { children: ReactNode }) => children,
     useAuth: vi.fn()
 }));
 
@@ -54,8 +57,15 @@ const mockComments = [
     }
 ];
 
-const MockAuthProvider = ({ children, currentUser = null }) => {
-    useAuth.mockReturnValue({
+const MockAuthProvider = ({
+    children,
+    currentUser = null
+}: {
+    children: ReactNode;
+    // Dublê parcial de `User`: os testes so leem `uid` e `displayName`.
+    currentUser?: Partial<User> | null;
+}) => {
+    asMock(useAuth).mockReturnValue({
         currentUser,
         userRole: currentUser ? 'user' : null,
         isAdmin: false,
@@ -76,12 +86,12 @@ const MockAuthProvider = ({ children, currentUser = null }) => {
 describe('CommentsSection', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        getComments.mockResolvedValue({
+        asMock(getComments).mockResolvedValue({
             comments: mockComments,
             hasMore: false,
             lastComment: mockComments[mockComments.length - 1]
         });
-        getCommentsCount.mockResolvedValue(2);
+        asMock(getCommentsCount).mockResolvedValue(2);
     });
 
     afterEach(() => {
@@ -101,7 +111,7 @@ describe('CommentsSection', () => {
     });
 
     it('deve mostrar loading inicial', async () => {
-        getComments.mockImplementation(() => new Promise(() => {})); // Nunca resolve
+        asMock(getComments).mockImplementation(() => new Promise(() => {})); // Nunca resolve
 
         const { container } = render(
             <MockAuthProvider>
@@ -140,12 +150,12 @@ describe('CommentsSection', () => {
     });
 
     it('deve mostrar mensagem quando não houver comentários', async () => {
-        getComments.mockResolvedValue({
+        asMock(getComments).mockResolvedValue({
             comments: [],
             hasMore: false,
             lastComment: null
         });
-        getCommentsCount.mockResolvedValue(0);
+        asMock(getCommentsCount).mockResolvedValue(0);
 
         render(
             <MockAuthProvider>
@@ -197,7 +207,7 @@ describe('CommentsSection', () => {
             photoURL: ''
         };
 
-        createComment.mockResolvedValue({
+        asMock(createComment).mockResolvedValue({
             id: 'new-comment',
             articleId: 'article123',
             userId: 'user123',
@@ -243,7 +253,7 @@ describe('CommentsSection', () => {
             email: 'test@example.com'
         };
 
-        createComment.mockRejectedValue(new Error('Erro ao criar comentário'));
+        asMock(createComment).mockRejectedValue(new Error('Erro ao criar comentário'));
 
         render(
             <MockAuthProvider currentUser={mockUser}>
@@ -281,7 +291,7 @@ describe('CommentsSection', () => {
             updatedAt: { toMillis: () => Date.now() - 3000, toDate: () => new Date(Date.now() - 3000) },
             isDeleted: false
         };
-        getComments.mockImplementation((_articleId, _pageSize, cursor) =>
+        asMock(getComments).mockImplementation((_articleId, _pageSize, cursor) =>
             Promise.resolve(cursor
                 ? { comments: [terceiroComentario], hasMore: false, lastComment: null }
                 : { comments: mockComments, hasMore: true, lastComment: mockComments[mockComments.length - 1] }
@@ -304,7 +314,7 @@ describe('CommentsSection', () => {
     });
 
     it('deve exibir erro quando carregar comentários falhar', async () => {
-        getComments.mockRejectedValue(new Error('Erro na rede'));
+        asMock(getComments).mockRejectedValue(new Error('Erro na rede'));
 
         render(
             <MockAuthProvider>
@@ -320,7 +330,7 @@ describe('CommentsSection', () => {
     it('não deve carregar se articleId não for fornecido', () => {
         render(
             <MockAuthProvider>
-                <CommentsSection articleId={null} />
+                <CommentsSection articleId={null as unknown as string} />
             </MockAuthProvider>
         );
 

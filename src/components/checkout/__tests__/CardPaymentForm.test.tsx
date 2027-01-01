@@ -22,6 +22,7 @@ Object.defineProperty(import.meta, 'env', {
 
 // Importar componente DEPOIS de mockar env
 import CardPaymentForm from '../CardPaymentForm';
+import { asMock } from '../../../test/asMock';
 
 describe('CardPaymentForm', () => {
     const mockOrderId = 'order123';
@@ -42,7 +43,7 @@ describe('CardPaymentForm', () => {
             writable: true,
             configurable: true
         });
-        useMercadoPago.mockReturnValue({
+        asMock(useMercadoPago).mockReturnValue({
             mp: {},
             loading: false,
             error: null,
@@ -51,7 +52,7 @@ describe('CardPaymentForm', () => {
     });
 
     it('deve exibir loading quando SDK está carregando', () => {
-        useMercadoPago.mockReturnValue({
+        asMock(useMercadoPago).mockReturnValue({
             mp: null,
             loading: true,
             error: null,
@@ -72,7 +73,7 @@ describe('CardPaymentForm', () => {
     });
 
     it('deve exibir erro quando SDK não está disponível', () => {
-        useMercadoPago.mockReturnValue({
+        asMock(useMercadoPago).mockReturnValue({
             mp: null,
             loading: false,
             error: 'Chave pública não configurada',
@@ -211,8 +212,8 @@ describe('CardPaymentForm', () => {
 
     it('deve processar pagamento com sucesso', async () => {
         const mockToken = 'card_token_abc123';
-        mockCreateCardToken.mockResolvedValue(mockToken);
-        createCardPaymentIntent.mockResolvedValue({
+        asMock(mockCreateCardToken).mockResolvedValue(mockToken);
+        asMock(createCardPaymentIntent).mockResolvedValue({
             success: true,
             status: 'approved',
             paymentId: 'payment123',
@@ -276,7 +277,7 @@ describe('CardPaymentForm', () => {
 
     it('deve tratar erro de tokenização', async () => {
         const mockError = new Error('Erro ao tokenizar cartão');
-        mockCreateCardToken.mockRejectedValue(mockError);
+        asMock(mockCreateCardToken).mockRejectedValue(mockError);
 
         render(
             <CardPaymentForm
@@ -311,8 +312,8 @@ describe('CardPaymentForm', () => {
 
     it('deve tratar pagamento rejeitado', async () => {
         const mockToken = 'card_token_abc123';
-        mockCreateCardToken.mockResolvedValue(mockToken);
-        createCardPaymentIntent.mockResolvedValue({
+        asMock(mockCreateCardToken).mockResolvedValue(mockToken);
+        asMock(createCardPaymentIntent).mockResolvedValue({
             success: false,
             status: 'rejected',
             paymentId: 'payment123',
@@ -366,9 +367,9 @@ describe('CardPaymentForm', () => {
         const installmentsSelect = container.querySelector('select');
         expect(installmentsSelect).toBeInTheDocument();
 
-        fireEvent.change(installmentsSelect, { target: { value: '3' } });
+        fireEvent.change(installmentsSelect!, { target: { value: '3' } });
 
-        expect(installmentsSelect.value).toBe('3');
+        expect(installmentsSelect!.value).toBe('3');
     });
 
     it('deve exibir valor total formatado no botão', () => {
@@ -387,10 +388,10 @@ describe('CardPaymentForm', () => {
 
     it('deve exibir loading durante processamento', async () => {
         const mockToken = 'card_token_abc123';
-        mockCreateCardToken.mockImplementation(
+        asMock(mockCreateCardToken).mockImplementation(
             () => new Promise(resolve => setTimeout(() => resolve(mockToken), 100))
         );
-        createCardPaymentIntent.mockResolvedValue({
+        asMock(createCardPaymentIntent).mockResolvedValue({
             success: true,
             status: 'approved'
         });

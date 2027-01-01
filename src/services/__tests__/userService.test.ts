@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { createUserProfile, updateLastLogin, updateUserProfile } from '../userService';
 import { db } from '../../lib/firebase';
+import { asMock } from '../../test/asMock';
 
 vi.mock('firebase/firestore', async () => {
     const actual = await vi.importActual('firebase/firestore');
@@ -28,12 +29,12 @@ describe('userService', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        doc.mockReturnValue(mockUserRef);
+        asMock(doc).mockReturnValue(mockUserRef);
     });
 
     describe('createUserProfile', () => {
         it('deve criar perfil de usuário com dados corretos', async () => {
-            setDoc.mockResolvedValue();
+            asMock(setDoc).mockResolvedValue(undefined);
 
             await createUserProfile(mockUserId, mockUserData);
 
@@ -49,7 +50,7 @@ describe('userService', () => {
 
         it('deve lançar erro quando setDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            setDoc.mockRejectedValue(mockError);
+            asMock(setDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(createUserProfile(mockUserId, mockUserData)).rejects.toThrow(mockError);
@@ -59,7 +60,7 @@ describe('userService', () => {
         });
 
         it('deve definir role como user por padrão', async () => {
-            setDoc.mockResolvedValue();
+            asMock(setDoc).mockResolvedValue(undefined);
 
             await createUserProfile(mockUserId, mockUserData);
 
@@ -72,7 +73,7 @@ describe('userService', () => {
 
     describe('updateLastLogin', () => {
         it('deve atualizar último login do usuário', async () => {
-            setDoc.mockResolvedValue();
+            asMock(setDoc).mockResolvedValue(undefined);
 
             await updateLastLogin(mockUserId);
 
@@ -85,7 +86,7 @@ describe('userService', () => {
 
         it('não deve lançar erro quando setDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            setDoc.mockRejectedValue(mockError);
+            asMock(setDoc).mockRejectedValue(mockError);
             const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
             await expect(updateLastLogin(mockUserId)).resolves.not.toThrow();
@@ -102,7 +103,7 @@ describe('userService', () => {
         };
 
         it('deve atualizar perfil do usuário', async () => {
-            updateDoc.mockResolvedValue();
+            asMock(updateDoc).mockResolvedValue(undefined);
 
             await updateUserProfile(mockUserId, mockUpdates);
 
@@ -115,7 +116,7 @@ describe('userService', () => {
 
         it('deve lançar erro quando updateDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            updateDoc.mockRejectedValue(mockError);
+            asMock(updateDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(updateUserProfile(mockUserId, mockUpdates)).rejects.toThrow(mockError);

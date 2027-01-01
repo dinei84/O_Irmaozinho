@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CommentForm from '../CommentForm';
+import { asMock } from '../../../../test/asMock';
 
 describe('CommentForm', () => {
     const mockOnSubmit = vi.fn();
@@ -34,7 +35,7 @@ describe('CommentForm', () => {
 
     it('deve chamar onSubmit ao enviar comentário válido', async () => {
         const user = userEvent.setup();
-        mockOnSubmit.mockResolvedValue();
+        asMock(mockOnSubmit).mockResolvedValue(undefined);
 
         render(<CommentForm onSubmit={mockOnSubmit} />);
 
@@ -81,7 +82,7 @@ describe('CommentForm', () => {
     it('deve mostrar erro quando onSubmit falhar', async () => {
         const user = userEvent.setup();
         const errorMessage = 'Erro ao enviar comentário';
-        mockOnSubmit.mockRejectedValue(new Error(errorMessage));
+        asMock(mockOnSubmit).mockRejectedValue(new Error(errorMessage));
 
         render(<CommentForm onSubmit={mockOnSubmit} />);
 
@@ -98,11 +99,11 @@ describe('CommentForm', () => {
 
     it('deve mostrar loading durante o envio', async () => {
         const user = userEvent.setup();
-        let resolveSubmit;
+        let resolveSubmit!: (value?: unknown) => void;
         const submitPromise = new Promise((resolve) => {
             resolveSubmit = resolve;
         });
-        mockOnSubmit.mockReturnValue(submitPromise);
+        asMock(mockOnSubmit).mockReturnValue(submitPromise);
 
         render(<CommentForm onSubmit={mockOnSubmit} />);
 
@@ -124,7 +125,7 @@ describe('CommentForm', () => {
 
     it('deve limpar o campo após envio bem-sucedido', async () => {
         const user = userEvent.setup();
-        mockOnSubmit.mockResolvedValue();
+        asMock(mockOnSubmit).mockResolvedValue(undefined);
 
         render(<CommentForm onSubmit={mockOnSubmit} />);
 
@@ -162,11 +163,11 @@ describe('CommentForm', () => {
 
     it('deve desabilitar botão durante loading', async () => {
         const user = userEvent.setup();
-        let resolveSubmit;
+        let resolveSubmit!: (value?: unknown) => void;
         const submitPromise = new Promise((resolve) => {
             resolveSubmit = resolve;
         });
-        mockOnSubmit.mockReturnValue(submitPromise);
+        asMock(mockOnSubmit).mockReturnValue(submitPromise);
 
         render(<CommentForm onSubmit={mockOnSubmit} />);
 

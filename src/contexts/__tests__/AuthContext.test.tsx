@@ -10,6 +10,9 @@ import {
 } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { createUserProfile, updateLastLogin } from '../../services/userService';
+import { asMock } from '../../test/asMock';
+import type { ReactNode } from 'react';
+import type { Mock } from 'vitest';
 
 vi.mock('firebase/auth', () => ({
     onAuthStateChanged: vi.fn(),
@@ -30,14 +33,15 @@ vi.mock('../../services/userService', () => ({
 }));
 
 describe('AuthContext', () => {
-    let mockUnsubscribe;
-    let mockOnAuthStateChangedCallback;
+    let mockUnsubscribe: Mock;
+    // O callback que `onAuthStateChanged` recebe; os testes o disparam a mao.
+    let mockOnAuthStateChangedCallback: (user: unknown) => unknown;
 
     beforeEach(() => {
         vi.clearAllMocks();
         mockUnsubscribe = vi.fn();
         
-        onAuthStateChanged.mockImplementation((authInstance, callback) => {
+        asMock(onAuthStateChanged).mockImplementation((authInstance, callback) => {
             mockOnAuthStateChangedCallback = callback;
             return mockUnsubscribe;
         });
@@ -47,7 +51,7 @@ describe('AuthContext', () => {
         vi.clearAllMocks();
     });
 
-    const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
+    const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
 
     describe('useAuth', () => {
         it('deve inicializar com usuário null e loading false após verificação', async () => {
@@ -71,7 +75,7 @@ describe('AuthContext', () => {
                 email: 'test@example.com'
             };
 
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -94,7 +98,7 @@ describe('AuthContext', () => {
                 email: 'admin@example.com'
             };
 
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 
@@ -121,11 +125,11 @@ describe('AuthContext', () => {
                 user: mockUser
             };
 
-            signInWithEmailAndPassword.mockResolvedValue(mockUserCredential);
-            getIdTokenResult.mockResolvedValue({
+            asMock(signInWithEmailAndPassword).mockResolvedValue(mockUserCredential);
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
-            updateLastLogin.mockResolvedValue();
+            asMock(updateLastLogin).mockResolvedValue(undefined);
 
             const { result } = renderHook(() => useAuth(), { wrapper });
             
@@ -158,11 +162,11 @@ describe('AuthContext', () => {
                 user: mockUser
             };
 
-            signInWithEmailAndPassword.mockResolvedValue(mockUserCredential);
-            getIdTokenResult.mockResolvedValue({
+            asMock(signInWithEmailAndPassword).mockResolvedValue(mockUserCredential);
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
-            updateLastLogin.mockResolvedValue();
+            asMock(updateLastLogin).mockResolvedValue(undefined);
 
             const { result } = renderHook(() => useAuth(), { wrapper });
             
@@ -195,9 +199,9 @@ describe('AuthContext', () => {
                 user: mockUser
             };
 
-            createUserWithEmailAndPassword.mockResolvedValue(mockUserCredential);
-            createUserProfile.mockResolvedValue();
-            getIdTokenResult.mockResolvedValue({
+            asMock(createUserWithEmailAndPassword).mockResolvedValue(mockUserCredential);
+            asMock(createUserProfile).mockResolvedValue(undefined);
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -239,9 +243,9 @@ describe('AuthContext', () => {
                 user: mockUser
             };
 
-            createUserWithEmailAndPassword.mockResolvedValue(mockUserCredential);
-            createUserProfile.mockResolvedValue();
-            getIdTokenResult.mockResolvedValue({
+            asMock(createUserWithEmailAndPassword).mockResolvedValue(mockUserCredential);
+            asMock(createUserProfile).mockResolvedValue(undefined);
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -272,7 +276,7 @@ describe('AuthContext', () => {
 
     describe('logout', () => {
         it('deve fazer logout e limpar role', async () => {
-            signOut.mockResolvedValue();
+            asMock(signOut).mockResolvedValue(undefined);
 
             const { result } = renderHook(() => useAuth(), { wrapper });
             
@@ -295,7 +299,7 @@ describe('AuthContext', () => {
                 email: 'test@example.com'
             };
 
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 

@@ -9,6 +9,7 @@ import {
     validateSupplier,
     normalizeSupplier
 } from '../validators';
+import type { ProductInput, SupplierInput } from '../../types';
 
 describe('validators', () => {
     describe('isValidEmail', () => {
@@ -246,7 +247,7 @@ describe('validators', () => {
         });
 
         it('deve rejeitar active não booleano', () => {
-            const product = { ...validProduct, active: 'true' };
+            const product = { ...validProduct, active: 'true' } as unknown as ProductInput;
             const result = validateProduct(product);
             expect(result.valid).toBe(false);
             expect(result.errors).toContain('Status ativo deve ser verdadeiro ou falso');
@@ -455,7 +456,7 @@ describe('validators', () => {
         });
 
         it('deve rejeitar active não booleano', () => {
-            const supplier = { ...validSupplier, active: 'true' };
+            const supplier = { ...validSupplier, active: 'true' } as unknown as SupplierInput;
             const result = validateSupplier(supplier);
             expect(result.valid).toBe(false);
             expect(result.errors).toContain('Status ativo deve ser verdadeiro ou falso');

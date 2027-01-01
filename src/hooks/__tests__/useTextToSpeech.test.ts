@@ -1,18 +1,46 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useTextToSpeech } from '../useTextToSpeech';
+import type { Mock } from 'vitest';
+
+/** Dublê de `SpeechSynthesisUtterance`: so os campos que o hook usa. */
+interface MockUtterance {
+    text: string;
+    lang: string;
+    rate: number;
+    pitch: number;
+    volume: number;
+    voice: SpeechSynthesisVoice | null;
+    onstart: (() => void) | null;
+    onend: (() => void) | null;
+    onerror: ((event: unknown) => void) | null;
+}
+
+/** Dublê de `window.speechSynthesis`: so os campos que o hook usa. */
+interface MockSpeechSynthesis {
+    speak: Mock;
+    cancel: Mock;
+    pause: Mock;
+    resume: Mock;
+    getVoices: Mock;
+    speaking: boolean;
+    paused: boolean;
+    onvoiceschanged: (() => void) | null;
+}
 
 describe('useTextToSpeech', () => {
-    let mockSpeechSynthesis;
-    let mockUtterance;
-    let mockVoices;
+    // Dublês parciais da Web Speech API (os tipos acima descrevem o que estes
+    // testes de fato usam; os objetos sao os mesmos de antes desta OS).
+    let mockSpeechSynthesis: MockSpeechSynthesis;
+    let mockUtterance: MockUtterance;
+    let mockVoices: SpeechSynthesisVoice[];
 
     beforeEach(() => {
         mockVoices = [
             { name: 'Voz PT-BR 1', lang: 'pt-BR', default: true },
             { name: 'Voz PT-BR 2', lang: 'pt-BR', default: false },
             { name: 'Voice EN', lang: 'en-US', default: false },
-        ];
+        ] as unknown as SpeechSynthesisVoice[];
 
         mockUtterance = {
             text: '',
@@ -37,10 +65,10 @@ describe('useTextToSpeech', () => {
             onvoiceschanged: null,
         };
 
-        global.SpeechSynthesisUtterance = vi.fn((text) => {
+        global.SpeechSynthesisUtterance = vi.fn((text: string) => {
             mockUtterance.text = text;
             return mockUtterance;
-        });
+        }) as unknown as typeof SpeechSynthesisUtterance;
 
         Object.defineProperty(window, 'speechSynthesis', {
             writable: true,
@@ -65,7 +93,7 @@ describe('useTextToSpeech', () => {
     });
 
     it('deve detectar quando navegador não suporta', () => {
-        delete window.speechSynthesis;
+        delete (window as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
 
         const { result } = renderHook(() => useTextToSpeech());
 
@@ -111,7 +139,7 @@ describe('useTextToSpeech', () => {
 
         // Simular evento onstart
         act(() => {
-            mockUtterance.onstart();
+            mockUtterance.onstart!();
         });
 
         expect(result.current.isPlaying).toBe(true);
@@ -179,7 +207,7 @@ describe('useTextToSpeech', () => {
 
         // Simular que está reproduzindo
         act(() => {
-            mockUtterance.onstart();
+            mockUtterance.onstart!();
         });
 
         const newRate = 1.5;
@@ -227,13 +255,13 @@ describe('useTextToSpeech', () => {
 
         act(() => {
             result.current.speak('Teste');
-            mockUtterance.onstart();
+            mockUtterance.onstart!();
         });
 
         expect(result.current.isPlaying).toBe(true);
 
         act(() => {
-            mockUtterance.onerror({ error: 'test-error' });
+            mockUtterance.onerror!({ error: 'test-error' });
         });
 
         expect(result.current.isPlaying).toBe(false);
@@ -251,7 +279,7 @@ describe('useTextToSpeech', () => {
     });
 
     it('não deve reproduzir se navegador não suportar', () => {
-        delete window.speechSynthesis;
+        delete (window as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
 
         const { result } = renderHook(() => useTextToSpeech());
 

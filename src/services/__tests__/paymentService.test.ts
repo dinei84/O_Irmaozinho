@@ -7,6 +7,7 @@ import {
 } from '../paymentService';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../lib/firebase';
+import { asMock } from '../../test/asMock';
 
 // Mock Firebase Functions
 vi.mock('firebase/functions', () => ({
@@ -42,7 +43,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             const result = await createPixPaymentIntent(mockOrderId);
 
@@ -63,7 +64,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createPixPaymentIntent(mockOrderId)
@@ -77,7 +78,7 @@ describe('paymentService', () => {
             };
 
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createPixPaymentIntent(mockOrderId)
@@ -91,7 +92,7 @@ describe('paymentService', () => {
             };
 
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createPixPaymentIntent(mockOrderId)
@@ -116,7 +117,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             const result = await createBoletoPaymentIntent(mockOrderId);
 
@@ -137,7 +138,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createBoletoPaymentIntent(mockOrderId)
@@ -151,7 +152,7 @@ describe('paymentService', () => {
             };
 
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createBoletoPaymentIntent(mockOrderId)
@@ -174,7 +175,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             const result = await createCardPaymentIntent(
                 mockOrderId,
@@ -206,7 +207,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await createCardPaymentIntent(mockOrderId, mockToken);
 
@@ -226,7 +227,7 @@ describe('paymentService', () => {
                 }
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             // Teste com 0 parcelas (deve virar 1)
             await createCardPaymentIntent(mockOrderId, mockToken, 0);
@@ -248,7 +249,7 @@ describe('paymentService', () => {
             };
 
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createCardPaymentIntent(mockOrderId, mockToken)
@@ -261,7 +262,7 @@ describe('paymentService', () => {
             };
 
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 createCardPaymentIntent(mockOrderId, mockToken)
@@ -274,9 +275,9 @@ describe('paymentService', () => {
     // ser lido do pedido no servidor. Nenhum payload pode voltar a carregar `amount`.
     describe('V-01: o valor do pagamento nunca é enviado pelo cliente', () => {
         it.each([
-            ['pix', (id) => createPixPaymentIntent(id)],
-            ['boleto', (id) => createBoletoPaymentIntent(id)],
-            ['credit_card', (id) => createCardPaymentIntent(id, mockToken)]
+            ['pix', (id: string) => createPixPaymentIntent(id)],
+            ['boleto', (id: string) => createBoletoPaymentIntent(id)],
+            ['credit_card', (id: string) => createCardPaymentIntent(id, mockToken)]
         ])('não envia `amount` no payload de %s', async (_metodo, chamar) => {
             const mockCallable = vi.fn().mockResolvedValue({
                 data: {
@@ -287,7 +288,7 @@ describe('paymentService', () => {
                     card: { status: 'approved', statusDetail: 'accredited' }
                 }
             });
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await chamar(mockOrderId);
 
@@ -307,7 +308,7 @@ describe('paymentService', () => {
                 data: mockStatusData
             });
 
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             const result = await checkPaymentStatus(mockOrderId);
 
@@ -319,7 +320,7 @@ describe('paymentService', () => {
         it('deve propagar erro se verificação falhar', async () => {
             const mockError = new Error('Network error');
             const mockCallable = vi.fn().mockRejectedValue(mockError);
-            httpsCallable.mockReturnValue(mockCallable);
+            asMock(httpsCallable).mockReturnValue(mockCallable);
 
             await expect(
                 checkPaymentStatus(mockOrderId)

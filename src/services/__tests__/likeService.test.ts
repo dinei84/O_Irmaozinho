@@ -22,6 +22,7 @@ import {
     limit,
     getDocs
 } from 'firebase/firestore';
+import { asMock } from '../../test/asMock';
 
 vi.mock('firebase/firestore', async () => {
     const actual = await vi.importActual('firebase/firestore');
@@ -56,7 +57,7 @@ describe('likeService', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        doc.mockImplementation((dbInstance, collectionName, docId) => {
+        asMock(doc).mockImplementation((dbInstance, collectionName, docId) => {
             if (collectionName === 'likes') return mockLikeRef;
             if (collectionName === 'content') return mockContentRef;
             return {};
@@ -76,7 +77,7 @@ describe('likeService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation((dbInstance, callback) => {
+            asMock(runTransaction).mockImplementation((dbInstance, callback) => {
                 return callback(mockTransaction);
             });
 
@@ -99,7 +100,7 @@ describe('likeService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation((dbInstance, callback) => {
+            asMock(runTransaction).mockImplementation((dbInstance, callback) => {
                 return callback(mockTransaction);
             });
 
@@ -110,8 +111,8 @@ describe('likeService', () => {
         });
 
         it('deve lançar erro quando contentId ou userId são inválidos', async () => {
-            await expect(toggleLike(null, mockUserId)).rejects.toThrow();
-            await expect(toggleLike(mockContentId, null)).rejects.toThrow();
+            await expect(toggleLike(null as unknown as string, mockUserId)).rejects.toThrow();
+            await expect(toggleLike(mockContentId, null as unknown as string)).rejects.toThrow();
             await expect(toggleLike('', '')).rejects.toThrow();
         });
 
@@ -128,7 +129,7 @@ describe('likeService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation((dbInstance, callback) => {
+            asMock(runTransaction).mockImplementation((dbInstance, callback) => {
                 return callback(mockTransaction);
             });
 
@@ -142,7 +143,7 @@ describe('likeService', () => {
                 exists: () => true
             };
 
-            getDoc.mockResolvedValue(mockLikeDoc);
+            asMock(getDoc).mockResolvedValue(mockLikeDoc);
 
             const result = await hasUserLiked(mockContentId, mockUserId);
 
@@ -155,7 +156,7 @@ describe('likeService', () => {
                 exists: () => false
             };
 
-            getDoc.mockResolvedValue(mockLikeDoc);
+            asMock(getDoc).mockResolvedValue(mockLikeDoc);
 
             const result = await hasUserLiked(mockContentId, mockUserId);
 
@@ -163,12 +164,12 @@ describe('likeService', () => {
         });
 
         it('deve retornar false para parâmetros inválidos', async () => {
-            expect(await hasUserLiked(null, mockUserId)).toBe(false);
-            expect(await hasUserLiked(mockContentId, null)).toBe(false);
+            expect(await hasUserLiked(null as unknown as string, mockUserId)).toBe(false);
+            expect(await hasUserLiked(mockContentId, null as unknown as string)).toBe(false);
         });
 
         it('deve retornar false em caso de erro', async () => {
-            getDoc.mockRejectedValue(new Error('Firestore error'));
+            asMock(getDoc).mockRejectedValue(new Error('Firestore error'));
 
             const result = await hasUserLiked(mockContentId, mockUserId);
 
@@ -183,7 +184,7 @@ describe('likeService', () => {
                 data: () => ({ likesCount: 42 })
             };
 
-            getDoc.mockResolvedValue(mockContentDoc);
+            asMock(getDoc).mockResolvedValue(mockContentDoc);
 
             const result = await getLikesCount(mockContentId);
 
@@ -196,7 +197,7 @@ describe('likeService', () => {
                 exists: () => false
             };
 
-            getDoc.mockResolvedValue(mockContentDoc);
+            asMock(getDoc).mockResolvedValue(mockContentDoc);
 
             const result = await getLikesCount(mockContentId);
 
@@ -209,7 +210,7 @@ describe('likeService', () => {
                 data: () => ({})
             };
 
-            getDoc.mockResolvedValue(mockContentDoc);
+            asMock(getDoc).mockResolvedValue(mockContentDoc);
 
             const result = await getLikesCount(mockContentId);
 
@@ -217,12 +218,12 @@ describe('likeService', () => {
         });
 
         it('deve retornar 0 para contentId inválido', async () => {
-            expect(await getLikesCount(null)).toBe(0);
+            expect(await getLikesCount(null as unknown as string)).toBe(0);
             expect(await getLikesCount('')).toBe(0);
         });
 
         it('deve retornar 0 em caso de erro', async () => {
-            getDoc.mockRejectedValue(new Error('Firestore error'));
+            asMock(getDoc).mockRejectedValue(new Error('Firestore error'));
 
             const result = await getLikesCount(mockContentId);
 
@@ -241,11 +242,11 @@ describe('likeService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            orderBy.mockReturnValue(mockQuery);
-            limit.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(orderBy).mockReturnValue(mockQuery);
+            asMock(limit).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getUserLikes(mockUserId);
 
@@ -255,7 +256,7 @@ describe('likeService', () => {
         });
 
         it('deve retornar array vazio para userId inválido', async () => {
-            const result = await getUserLikes(null);
+            const result = await getUserLikes(null as unknown as string);
             expect(result).toEqual([]);
         });
 
@@ -263,11 +264,11 @@ describe('likeService', () => {
             const mockQuerySnapshot = { docs: [] };
             const mockQuery = {};
             
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            orderBy.mockReturnValue(mockQuery);
-            limit.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(orderBy).mockReturnValue(mockQuery);
+            asMock(limit).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             await getUserLikes(mockUserId);
 
@@ -286,10 +287,10 @@ describe('likeService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            orderBy.mockReturnValue(mockQuery);
-            limit.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(orderBy).mockReturnValue(mockQuery);
+            asMock(limit).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getMostLikedContent(null, 10);
 
@@ -306,11 +307,11 @@ describe('likeService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            orderBy.mockReturnValue(mockQuery);
-            limit.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(orderBy).mockReturnValue(mockQuery);
+            asMock(limit).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getMostLikedContent('Artigos', 10);
 
@@ -322,10 +323,10 @@ describe('likeService', () => {
             const mockQuerySnapshot = { docs: [] };
             const mockQuery = {};
             
-            query.mockReturnValue(mockQuery);
-            orderBy.mockReturnValue(mockQuery);
-            limit.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(orderBy).mockReturnValue(mockQuery);
+            asMock(limit).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             await getMostLikedContent();
 

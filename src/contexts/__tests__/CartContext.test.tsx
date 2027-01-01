@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { CartProvider, useCart } from '../CartContext';
+import type { ReactNode } from 'react';
 
-const wrapper = ({ children }) => <CartProvider>{children}</CartProvider>;
+const wrapper = ({ children }: { children: ReactNode }) => <CartProvider>{children}</CartProvider>;
 
 describe('CartContext', () => {
     beforeEach(() => {
@@ -228,7 +229,7 @@ describe('CartContext', () => {
                 result.current.addToCart(product, 2);
             });
 
-            const savedCart = JSON.parse(localStorage.getItem('cart'));
+            const savedCart = JSON.parse(localStorage.getItem('cart') as string);
             expect(savedCart).toHaveLength(1);
             expect(savedCart[0].quantity).toBe(2);
         });
@@ -242,7 +243,7 @@ describe('CartContext', () => {
                 result.current.updateQuantity('1', 5);
             });
 
-            const savedCart = JSON.parse(localStorage.getItem('cart'));
+            const savedCart = JSON.parse(localStorage.getItem('cart') as string);
             expect(savedCart[0].quantity).toBe(5);
         });
 
@@ -255,7 +256,7 @@ describe('CartContext', () => {
                 result.current.clearCart();
             });
 
-            const savedCart = JSON.parse(localStorage.getItem('cart'));
+            const savedCart = JSON.parse(localStorage.getItem('cart') as string);
             expect(savedCart).toEqual([]);
         });
     });

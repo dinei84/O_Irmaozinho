@@ -1,9 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
-import BoletoPaymentForm from '../BoletoPaymentForm';
+import BoletoPaymentFormBase from '../BoletoPaymentForm';
+import type { BoletoPaymentFormProps } from '../BoletoPaymentForm';
 import { onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../../../lib/firebase';
+import { asMock } from '../../../test/asMock';
+
+/*
+ * O componente NAO declara `onPaymentApproved` e nunca chamou essa callback —
+ * o teste a passa desde antes da OS_REFACTOR_002, e ela sempre foi ignorada.
+ * O alias deixa o JSX dos casos identico ao que era sem afirmar no componente
+ * uma prop que ele nao tem. Divida registrada no relatorio da OS.
+ */
+const BoletoPaymentForm = BoletoPaymentFormBase as (
+    props: BoletoPaymentFormProps & { onPaymentApproved?: () => void }
+) => ReturnType<typeof BoletoPaymentFormBase>;
 
 // Mock Firebase Firestore
 vi.mock('firebase/firestore', () => ({
@@ -40,11 +52,11 @@ describe('BoletoPaymentForm', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        onSnapshot.mockReturnValue(mockUnsubscribe);
-        doc.mockReturnValue({});
+        asMock(onSnapshot).mockReturnValue(mockUnsubscribe);
+        asMock(doc).mockReturnValue({});
         // Resetar mock do clipboard
         mockClipboard.writeText.mockClear();
-        mockClipboard.writeText.mockResolvedValue(undefined);
+        asMock(mockClipboard.writeText).mockResolvedValue(undefined);
     });
 
     it('deve exibir loading quando boletoData não está disponível', () => {
@@ -107,7 +119,7 @@ describe('BoletoPaymentForm', () => {
         expect(copyButton).toBeTruthy();
         
         await act(async () => {
-            fireEvent.click(copyButton);
+            fireEvent.click(copyButton!);
         });
 
         // Aguardar a chamada assíncrona do clipboard
@@ -144,7 +156,7 @@ describe('BoletoPaymentForm', () => {
         const vencimentoDiv = screen.getByText(/Vencimento:/i).closest('div');
         expect(vencimentoDiv).toBeInTheDocument();
         // Verificar se a data está presente no texto completo do div
-        expect(vencimentoDiv.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+        expect(vencimentoDiv!.textContent).toMatch(/\d{2}\/\d{2}\/\d{4}/);
     });
 
     it('deve monitorar mudanças no pedido via onSnapshot', () => {
@@ -179,7 +191,7 @@ describe('BoletoPaymentForm', () => {
             />
         );
 
-        const snapshotCallback = onSnapshot.mock.calls[0][1];
+        const snapshotCallback = asMock(onSnapshot).mock.calls[0][1];
         await act(async () => {
             snapshotCallback(mockSnapshot);
         });
@@ -208,7 +220,7 @@ describe('BoletoPaymentForm', () => {
             />
         );
 
-        const snapshotCallback = onSnapshot.mock.calls[0][1];
+        const snapshotCallback = asMock(onSnapshot).mock.calls[0][1];
         await act(async () => {
             snapshotCallback(mockSnapshot);
         });
@@ -237,7 +249,7 @@ describe('BoletoPaymentForm', () => {
             />
         );
 
-        const snapshotCallback = onSnapshot.mock.calls[0][1];
+        const snapshotCallback = asMock(onSnapshot).mock.calls[0][1];
         await act(async () => {
             snapshotCallback(mockSnapshot);
         });

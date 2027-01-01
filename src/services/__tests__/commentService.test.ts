@@ -22,6 +22,8 @@ import {
     updateDoc
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { asMock } from '../../test/asMock';
+import type { Comment } from '../../types';
 
 vi.mock('firebase/firestore', async () => {
     const actual = await vi.importActual('firebase/firestore');
@@ -86,9 +88,9 @@ describe('commentService', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        collection.mockReturnValue(mockCommentRef);
+        asMock(collection).mockReturnValue(mockCommentRef);
         // Mock flexível do doc que pode ser sobrescrito em testes específicos
-        doc.mockImplementation((ref, ...paths) => {
+        asMock(doc).mockImplementation((ref, ...paths) => {
             // Se for doc(collectionRef) - para criar novo documento
             if (ref === mockCommentRef && paths.length === 0) {
                 return { id: 'new-comment-id' };
@@ -106,10 +108,10 @@ describe('commentService', () => {
             // Default
             return { id: docId || 'default-id' };
         });
-        query.mockImplementation((...args) => ({ args }));
-        where.mockImplementation((field, op, value) => ({ field, op, value }));
-        orderBy.mockImplementation((field, dir) => ({ field, dir }));
-        limit.mockImplementation((size) => ({ size }));
+        asMock(query).mockImplementation((...args) => ({ args }));
+        asMock(where).mockImplementation((field, op, value) => ({ field, op, value }));
+        asMock(orderBy).mockImplementation((field, dir) => ({ field, dir }));
+        asMock(limit).mockImplementation((size) => ({ size }));
     });
 
     describe('createComment', () => {
@@ -120,7 +122,7 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockResolvedValue({
+            asMock(runTransaction).mockResolvedValue({
                 id: 'new-comment-id',
                 articleId: mockArticleId,
                 userId: mockUserId,
@@ -133,7 +135,7 @@ describe('commentService', () => {
                 parentId: null
             });
 
-            runTransaction.mockImplementation(async (db, callback) => {
+            asMock(runTransaction).mockImplementation(async (db, callback) => {
                 return await callback(mockTransaction);
             });
 
@@ -159,7 +161,7 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation(async (db, callback) => {
+            asMock(runTransaction).mockImplementation(async (db, callback) => {
                 return await callback(mockTransaction);
             });
 
@@ -183,15 +185,15 @@ describe('commentService', () => {
 
         it('deve lançar erro se parâmetros obrigatórios estiverem faltando', async () => {
             await expect(
-                createComment(null, mockUserId, mockUserData, mockContent)
+                createComment(null as unknown as string, mockUserId, mockUserData, mockContent)
             ).rejects.toThrow('articleId, userId e content são obrigatórios');
 
             await expect(
-                createComment(mockArticleId, null, mockUserData, mockContent)
+                createComment(mockArticleId, null as unknown as string, mockUserData, mockContent)
             ).rejects.toThrow('articleId, userId e content são obrigatórios');
 
             await expect(
-                createComment(mockArticleId, mockUserId, mockUserData, null)
+                createComment(mockArticleId, mockUserId, mockUserData, null as unknown as string)
             ).rejects.toThrow('articleId, userId e content são obrigatórios');
         });
 
@@ -202,13 +204,13 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockResolvedValue({
+            asMock(runTransaction).mockResolvedValue({
                 id: 'new-comment-id',
                 userName: 'Usuário',
                 userAvatar: ''
             });
 
-            runTransaction.mockImplementation(async (db, callback) => {
+            asMock(runTransaction).mockImplementation(async (db, callback) => {
                 return await callback(mockTransaction);
             });
 
@@ -245,7 +247,7 @@ describe('commentService', () => {
                 ]
             };
 
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getComments(mockArticleId, 10);
 
@@ -267,7 +269,7 @@ describe('commentService', () => {
                 }))
             };
 
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getComments(mockArticleId, 10);
 
@@ -275,35 +277,35 @@ describe('commentService', () => {
         });
 
         it('deve usar lastComment para paginação', async () => {
-            getDoc.mockResolvedValue(mockCommentDoc);
+            asMock(getDoc).mockResolvedValue(mockCommentDoc);
 
             const lastComment = {
                 id: 'comment123',
                 createdAt: { toMillis: () => Date.now() }
             };
 
-            await getComments(mockArticleId, 10, lastComment);
+            await getComments(mockArticleId, 10, lastComment as unknown as Comment);
 
             expect(getDoc).toHaveBeenCalled();
             expect(startAfter).toHaveBeenCalled();
         });
 
         it('deve lançar erro se articleId não for fornecido', async () => {
-            await expect(getComments(null)).rejects.toThrow('articleId é obrigatório');
+            await expect(getComments(null as unknown as string)).rejects.toThrow('articleId é obrigatório');
         });
     });
 
     describe('getCommentsCount', () => {
         it('deve retornar o contador de comentários', async () => {
             // O mock do beforeEach deve funcionar, mas vamos garantir
-            doc.mockImplementation((ref, ...paths) => {
+            asMock(doc).mockImplementation((ref, ...paths) => {
                 if (paths[0] === mockArticleId) {
                     return mockArticleRef;
                 }
                 return { id: paths[0] || 'default-id' };
             });
 
-            getDoc.mockResolvedValue({
+            asMock(getDoc).mockResolvedValue({
                 exists: vi.fn(() => true),
                 data: vi.fn(() => ({ commentsCount: 42 }))
             });
@@ -318,7 +320,7 @@ describe('commentService', () => {
         });
 
         it('deve retornar 0 se artigo não existir', async () => {
-            getDoc.mockResolvedValue({
+            asMock(getDoc).mockResolvedValue({
                 exists: vi.fn(() => false)
             });
 
@@ -328,7 +330,7 @@ describe('commentService', () => {
         });
 
         it('deve retornar 0 se commentsCount não existir', async () => {
-            getDoc.mockResolvedValue({
+            asMock(getDoc).mockResolvedValue({
                 exists: vi.fn(() => true),
                 data: vi.fn(() => ({}))
             });
@@ -339,7 +341,7 @@ describe('commentService', () => {
         });
 
         it('deve retornar 0 se articleId for null', async () => {
-            const result = await getCommentsCount(null);
+            const result = await getCommentsCount(null as unknown as string);
             expect(result).toBe(0);
         });
     });
@@ -347,15 +349,15 @@ describe('commentService', () => {
     describe('updateComment', () => {
         it('deve atualizar comentário com sucesso', async () => {
             // Garantir que doc retorna o ref correto
-            doc.mockImplementation((ref, ...paths) => {
+            asMock(doc).mockImplementation((ref, ...paths) => {
                 if (paths[paths.length - 1] === 'comment123') {
                     return mockCommentDocRef;
                 }
                 return { id: 'default-id' };
             });
 
-            getDoc.mockResolvedValue(mockCommentDoc);
-            updateDoc.mockResolvedValue();
+            asMock(getDoc).mockResolvedValue(mockCommentDoc);
+            asMock(updateDoc).mockResolvedValue(undefined);
 
             const newContent = 'Conteúdo atualizado';
 
@@ -369,7 +371,7 @@ describe('commentService', () => {
         });
 
         it('deve lançar erro se comentário não existir', async () => {
-            getDoc.mockResolvedValue({
+            asMock(getDoc).mockResolvedValue({
                 exists: vi.fn(() => false)
             });
 
@@ -379,7 +381,7 @@ describe('commentService', () => {
         });
 
         it('deve lançar erro se usuário não for o dono', async () => {
-            getDoc.mockResolvedValue(mockCommentDoc);
+            asMock(getDoc).mockResolvedValue(mockCommentDoc);
 
             await expect(
                 updateComment('comment123', 'New content', 'different-user')
@@ -387,7 +389,7 @@ describe('commentService', () => {
         });
 
         it('deve lançar erro se comentário estiver deletado', async () => {
-            getDoc.mockResolvedValue({
+            asMock(getDoc).mockResolvedValue({
                 ...mockCommentDoc,
                 data: vi.fn(() => ({
                     ...mockCommentDoc.data(),
@@ -409,7 +411,7 @@ describe('commentService', () => {
                 }))
             };
 
-            getDoc.mockResolvedValue(oldComment);
+            asMock(getDoc).mockResolvedValue(oldComment);
 
             await expect(
                 updateComment('comment123', 'New content', mockUserId)
@@ -417,7 +419,7 @@ describe('commentService', () => {
         });
 
         it('deve lançar erro se content for muito curto', async () => {
-            getDoc.mockResolvedValue(mockCommentDoc);
+            asMock(getDoc).mockResolvedValue(mockCommentDoc);
 
             await expect(
                 updateComment('comment123', 'ab', mockUserId)
@@ -426,7 +428,7 @@ describe('commentService', () => {
 
         it('deve lançar erro se parâmetros estiverem faltando', async () => {
             await expect(
-                updateComment(null, 'content', mockUserId)
+                updateComment(null as unknown as string, 'content', mockUserId)
             ).rejects.toThrow('commentId, newContent e userId são obrigatórios');
         });
     });
@@ -442,7 +444,7 @@ describe('commentService', () => {
             const mockArticleRef = { id: mockArticleId, path: 'content/article123' };
 
             // Mock do doc()
-            doc.mockImplementation((ref, ...paths) => {
+            asMock(doc).mockImplementation((ref, ...paths) => {
                 const docId = paths[paths.length - 1];
                 if (docId === 'comment123') return mockCommentRef;
                 if (docId === 'article123') return mockArticleRef;
@@ -450,7 +452,7 @@ describe('commentService', () => {
             });
 
             // Mock do transaction.get
-            mockTransaction.get.mockImplementation((ref) => {
+            asMock(mockTransaction.get).mockImplementation((ref) => {
                 if (ref === mockCommentRef) {
                     return Promise.resolve({
                         exists: vi.fn(() => true),
@@ -466,7 +468,7 @@ describe('commentService', () => {
             });
 
             // Mock do runTransaction
-            runTransaction.mockImplementation(async (db, callback) => {
+            asMock(runTransaction).mockImplementation(async (db, callback) => {
                 return await callback(mockTransaction);
             });
 
@@ -499,7 +501,7 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation(async (db, callback) => callback(mockTransaction));
+            asMock(runTransaction).mockImplementation(async (db, callback) => callback(mockTransaction));
 
             await expect(
                 deleteComment('comment123', mockUserId)
@@ -515,7 +517,7 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation(async (db, callback) => callback(mockTransaction));
+            asMock(runTransaction).mockImplementation(async (db, callback) => callback(mockTransaction));
 
             await expect(
                 deleteComment('comment123', mockUserId)
@@ -531,7 +533,7 @@ describe('commentService', () => {
                 update: vi.fn()
             };
 
-            runTransaction.mockImplementation(async (db, callback) => callback(mockTransaction));
+            asMock(runTransaction).mockImplementation(async (db, callback) => callback(mockTransaction));
 
             await expect(
                 deleteComment('comment123', mockUserId)
@@ -540,7 +542,7 @@ describe('commentService', () => {
 
         it('deve lançar erro se parâmetros estiverem faltando', async () => {
             await expect(
-                deleteComment(null, mockUserId)
+                deleteComment(null as unknown as string, mockUserId)
             ).rejects.toThrow('commentId e userId são obrigatórios');
         });
     });

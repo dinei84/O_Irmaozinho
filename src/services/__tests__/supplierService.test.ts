@@ -21,6 +21,8 @@ import {
     limit,
     serverTimestamp
 } from 'firebase/firestore';
+import { asMock } from '../../test/asMock';
+import type { NormalizedSupplier } from '../../types';
 
 vi.mock('firebase/firestore', async () => {
     const actual = await vi.importActual('firebase/firestore');
@@ -48,6 +50,8 @@ describe('supplierService', () => {
     const mockCollectionRef = {};
     const mockDocRef = {};
     const mockSupplierId = 'supplier123';
+    // Fixture parcial de proposito (o servico so repassa o objeto ao Firestore).
+    // O cast mantem a chamada identica a do JavaScript.
     const mockSupplierData = {
         name: 'Fornecedor Teste',
         email: 'fornecedor@example.com',
@@ -58,12 +62,12 @@ describe('supplierService', () => {
         commissionRate: 0.15,
         paymentMethod: 'centralized',
         active: true
-    };
+    } as unknown as NormalizedSupplier;
 
     beforeEach(() => {
         vi.clearAllMocks();
-        collection.mockReturnValue(mockCollectionRef);
-        doc.mockReturnValue(mockDocRef);
+        asMock(collection).mockReturnValue(mockCollectionRef);
+        asMock(doc).mockReturnValue(mockDocRef);
     });
 
     describe('getAllSuppliers', () => {
@@ -77,9 +81,9 @@ describe('supplierService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getAllSuppliers();
 
@@ -99,7 +103,7 @@ describe('supplierService', () => {
                 docs: mockDocs
             };
 
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getAllSuppliers(false);
 
@@ -110,7 +114,7 @@ describe('supplierService', () => {
 
         it('deve lançar erro quando getDocs falha', async () => {
             const mockError = new Error('Firestore error');
-            getDocs.mockRejectedValue(mockError);
+            asMock(getDocs).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(getAllSuppliers()).rejects.toThrow(mockError);
@@ -127,7 +131,7 @@ describe('supplierService', () => {
                 data: () => mockSupplierData
             };
 
-            getDoc.mockResolvedValue(mockDocSnapshot);
+            asMock(getDoc).mockResolvedValue(mockDocSnapshot);
 
             const result = await getSupplier(mockSupplierId);
 
@@ -141,7 +145,7 @@ describe('supplierService', () => {
                 exists: () => false
             };
 
-            getDoc.mockResolvedValue(mockDocSnapshot);
+            asMock(getDoc).mockResolvedValue(mockDocSnapshot);
 
             const result = await getSupplier(mockSupplierId);
 
@@ -150,7 +154,7 @@ describe('supplierService', () => {
 
         it('deve lançar erro quando getDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            getDoc.mockRejectedValue(mockError);
+            asMock(getDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(getSupplier(mockSupplierId)).rejects.toThrow(mockError);
@@ -162,7 +166,7 @@ describe('supplierService', () => {
     describe('createSupplier', () => {
         it('deve criar novo fornecedor', async () => {
             const mockDocRef = { id: mockSupplierId };
-            addDoc.mockResolvedValue(mockDocRef);
+            asMock(addDoc).mockResolvedValue(mockDocRef);
 
             const result = await createSupplier(mockSupplierData);
 
@@ -178,7 +182,7 @@ describe('supplierService', () => {
         it('deve lançar erro quando addDoc falha', async () => {
             const { addDoc } = await import('firebase/firestore');
             const mockError = new Error('Firestore error');
-            addDoc.mockRejectedValue(mockError);
+            asMock(addDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(createSupplier(mockSupplierData)).rejects.toThrow(mockError);
@@ -191,10 +195,10 @@ describe('supplierService', () => {
         const mockUpdates = {
             name: 'Fornecedor Atualizado',
             active: false
-        };
+        } as unknown as NormalizedSupplier;
 
         it('deve atualizar fornecedor', async () => {
-            updateDoc.mockResolvedValue();
+            asMock(updateDoc).mockResolvedValue(undefined);
 
             await updateSupplier(mockSupplierId, mockUpdates);
 
@@ -210,9 +214,9 @@ describe('supplierService', () => {
                 ...mockUpdates,
                 createdAt: 'should-be-removed',
                 id: 'should-be-removed'
-            };
+            } as unknown as NormalizedSupplier & { id?: string };
 
-            updateDoc.mockResolvedValue();
+            asMock(updateDoc).mockResolvedValue(undefined);
 
             await updateSupplier(mockSupplierId, updatesWithForbiddenFields);
 
@@ -227,7 +231,7 @@ describe('supplierService', () => {
 
         it('deve lançar erro quando updateDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            updateDoc.mockRejectedValue(mockError);
+            asMock(updateDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(updateSupplier(mockSupplierId, mockUpdates)).rejects.toThrow(mockError);
@@ -238,7 +242,7 @@ describe('supplierService', () => {
 
     describe('deleteSupplier', () => {
         it('deve fazer soft delete marcando como inativo', async () => {
-            updateDoc.mockResolvedValue();
+            asMock(updateDoc).mockResolvedValue(undefined);
 
             await deleteSupplier(mockSupplierId);
 
@@ -251,7 +255,7 @@ describe('supplierService', () => {
 
         it('deve lançar erro quando updateDoc falha', async () => {
             const mockError = new Error('Firestore error');
-            updateDoc.mockRejectedValue(mockError);
+            asMock(updateDoc).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(deleteSupplier(mockSupplierId)).rejects.toThrow(mockError);
@@ -282,9 +286,9 @@ describe('supplierService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const result = await getOrCreateDefaultSupplier();
 
@@ -301,12 +305,12 @@ describe('supplierService', () => {
             };
 
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            getDocs.mockResolvedValue(mockQuerySnapshot);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(getDocs).mockResolvedValue(mockQuerySnapshot);
 
             const mockDocRef = { id: 'new-default-id' };
-            addDoc.mockResolvedValue(mockDocRef);
+            asMock(addDoc).mockResolvedValue(mockDocRef);
 
             const result = await getOrCreateDefaultSupplier();
 
@@ -322,9 +326,9 @@ describe('supplierService', () => {
         it('deve lançar erro quando getDocs falha', async () => {
             const mockError = new Error('Firestore error');
             const mockQuery = {};
-            query.mockReturnValue(mockQuery);
-            where.mockReturnValue(mockQuery);
-            getDocs.mockRejectedValue(mockError);
+            asMock(query).mockReturnValue(mockQuery);
+            asMock(where).mockReturnValue(mockQuery);
+            asMock(getDocs).mockRejectedValue(mockError);
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
             await expect(getOrCreateDefaultSupplier()).rejects.toThrow(mockError);

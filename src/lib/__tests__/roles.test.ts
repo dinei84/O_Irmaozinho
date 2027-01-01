@@ -1,20 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isAdmin, getUserRole, canAccessAdmin } from '../roles';
 import { getIdTokenResult } from 'firebase/auth';
+import type { User } from 'firebase/auth';
+import { asMock } from '../../test/asMock';
 
 vi.mock('firebase/auth', () => ({
     getIdTokenResult: vi.fn()
 }));
 
 describe('roles', () => {
-    let mockUser;
+    // Dublê parcial de `User` do Firebase Auth: os testes so usam `uid` e
+    // `email`, e o cast mantem a chamada identica a do JavaScript.
+    let mockUser: User;
 
     beforeEach(() => {
         vi.clearAllMocks();
         mockUser = {
             uid: 'user123',
             email: 'test@example.com'
-        };
+        } as User;
     });
 
     describe('isAdmin', () => {
@@ -31,7 +35,7 @@ describe('roles', () => {
         });
 
         it('deve retornar true quando role é admin', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 
@@ -41,7 +45,7 @@ describe('roles', () => {
         });
 
         it('deve retornar false quando role é user', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -50,7 +54,7 @@ describe('roles', () => {
         });
 
         it('deve retornar false quando role não está definido', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: {}
             });
 
@@ -60,7 +64,7 @@ describe('roles', () => {
 
         it('deve retornar false em caso de erro', async () => {
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-            getIdTokenResult.mockRejectedValue(new Error('Token error'));
+            asMock(getIdTokenResult).mockRejectedValue(new Error('Token error'));
 
             const result = await isAdmin(mockUser);
             expect(result).toBe(false);
@@ -84,7 +88,7 @@ describe('roles', () => {
         });
 
         it('deve retornar admin quando role é admin', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 
@@ -93,7 +97,7 @@ describe('roles', () => {
         });
 
         it('deve retornar user quando role é user', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -102,7 +106,7 @@ describe('roles', () => {
         });
 
         it('deve retornar user como padrão quando role não está definido', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: {}
             });
 
@@ -112,7 +116,7 @@ describe('roles', () => {
 
         it('deve retornar user em caso de erro', async () => {
             const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-            getIdTokenResult.mockRejectedValue(new Error('Token error'));
+            asMock(getIdTokenResult).mockRejectedValue(new Error('Token error'));
 
             const result = await getUserRole(mockUser);
             expect(result).toBe('user');
@@ -124,7 +128,7 @@ describe('roles', () => {
 
     describe('canAccessAdmin', () => {
         it('deve retornar true quando usuário é admin', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 
@@ -133,7 +137,7 @@ describe('roles', () => {
         });
 
         it('deve retornar false quando usuário não é admin', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'user' }
             });
 
@@ -142,7 +146,7 @@ describe('roles', () => {
         });
 
         it('deve delegar para isAdmin', async () => {
-            getIdTokenResult.mockResolvedValue({
+            asMock(getIdTokenResult).mockResolvedValue({
                 claims: { role: 'admin' }
             });
 

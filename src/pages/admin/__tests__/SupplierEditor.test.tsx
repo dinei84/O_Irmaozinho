@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import SupplierEditor from '../SupplierEditor';
 import { useAuth } from '../../../contexts/AuthContext';
 import * as supplierService from '../../../services/supplierService';
+import { asMock } from '../../../test/asMock';
 
 // Mock dos módulos
 vi.mock('../../../contexts/AuthContext');
@@ -44,14 +45,14 @@ describe('SupplierEditor', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        useAuth.mockReturnValue({
+        asMock(useAuth).mockReturnValue({
             currentUser: mockCurrentUser,
             isAdmin: true
         });
         
-        supplierService.getSupplier.mockResolvedValue(null);
-        supplierService.createSupplier.mockResolvedValue('new-supplier-id');
-        supplierService.updateSupplier.mockResolvedValue();
+        asMock(supplierService.getSupplier).mockResolvedValue(null);
+        asMock(supplierService.createSupplier).mockResolvedValue('new-supplier-id');
+        asMock(supplierService.updateSupplier).mockResolvedValue(undefined);
     });
 
     describe('Renderização', () => {
@@ -183,7 +184,7 @@ describe('SupplierEditor', () => {
             
             await waitFor(() => {
                 expect(supplierService.createSupplier).toHaveBeenCalled();
-                const callData = supplierService.createSupplier.mock.calls[0][0];
+                const callData = asMock(supplierService.createSupplier).mock.calls[0][0];
                 expect(callData.bankAccount).toBeNull();
             });
         });
@@ -271,7 +272,7 @@ describe('SupplierEditor', () => {
     describe('Tratamento de Erros', () => {
         it('deve mostrar erro quando createSupplier falha', async () => {
             const user = userEvent.setup();
-            supplierService.createSupplier.mockRejectedValue({
+            asMock(supplierService.createSupplier).mockRejectedValue({
                 code: 'permission-denied',
                 message: 'Permission denied'
             });

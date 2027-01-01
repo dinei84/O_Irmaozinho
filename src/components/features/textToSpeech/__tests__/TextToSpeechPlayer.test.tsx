@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TextToSpeechPlayer from '../TextToSpeechPlayer';
 import { useTextToSpeech } from '../../../../hooks/useTextToSpeech';
+import { asMock } from '../../../../test/asMock';
 
 vi.mock('../../../../hooks/useTextToSpeech');
 
@@ -35,7 +36,7 @@ describe('TextToSpeechPlayer', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        useTextToSpeech.mockReturnValue(defaultMockReturn);
+        asMock(useTextToSpeech).mockReturnValue(defaultMockReturn);
     });
 
     it('deve renderizar player quando navegador suporta', () => {
@@ -46,7 +47,7 @@ describe('TextToSpeechPlayer', () => {
     });
 
     it('deve mostrar mensagem quando navegador não suporta', () => {
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isSupported: false,
         });
@@ -74,7 +75,7 @@ describe('TextToSpeechPlayer', () => {
     });
 
     it('deve mostrar controles de pausar/parar quando reproduzindo', () => {
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPlaying: true,
         });
@@ -88,7 +89,7 @@ describe('TextToSpeechPlayer', () => {
 
     it('deve pausar reprodução ao clicar em Pausar', async () => {
         const user = userEvent.setup();
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPlaying: true,
         });
@@ -103,7 +104,7 @@ describe('TextToSpeechPlayer', () => {
 
     it('deve retomar reprodução quando pausado', async () => {
         const user = userEvent.setup();
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPaused: true,
         });
@@ -118,7 +119,7 @@ describe('TextToSpeechPlayer', () => {
 
     it('deve parar reprodução ao clicar em Parar', async () => {
         const user = userEvent.setup();
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPlaying: true,
         });
@@ -223,7 +224,7 @@ describe('TextToSpeechPlayer', () => {
     });
 
     it('deve mostrar indicador de estado quando reproduzindo', () => {
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPlaying: true,
         });
@@ -234,7 +235,7 @@ describe('TextToSpeechPlayer', () => {
     });
 
     it('deve mostrar indicador de pausado', () => {
-        useTextToSpeech.mockReturnValue({
+        asMock(useTextToSpeech).mockReturnValue({
             ...defaultMockReturn,
             isPaused: true,
         });
