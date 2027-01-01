@@ -1,11 +1,21 @@
-export function isValidEmail(email) {
+import type {
+    ArticleInput,
+    NormalizedArticle,
+    NormalizedProduct,
+    NormalizedSupplier,
+    ProductInput,
+    SupplierInput,
+    ValidationResult
+} from '../types';
+
+export function isValidEmail(email: unknown): boolean {
     if (!email || typeof email !== 'string') return false;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email.trim());
 }
 
-export function validatePassword(password) {
-    const errors = [];
+export function validatePassword(password: string | null | undefined): ValidationResult {
+    const errors: string[] = [];
     
     if (!password) {
         return { valid: false, errors: ['Senha é obrigatória'] };
@@ -25,8 +35,8 @@ export function validatePassword(password) {
     };
 }
 
-export function validateArticle(data) {
-    const errors = [];
+export function validateArticle(data: ArticleInput): ValidationResult {
+    const errors: string[] = [];
     
     if (!data.title || typeof data.title !== 'string' || data.title.trim().length === 0) {
         errors.push('Título é obrigatório');
@@ -59,8 +69,8 @@ export function validateArticle(data) {
     };
 }
 
-export function normalizeArticle(data) {
-    const normalized = {
+export function normalizeArticle(data: ArticleInput): NormalizedArticle {
+    const normalized: NormalizedArticle = {
         title: (data.title || '').trim(),
         body: (data.body || '').trim(),
         category: data.category || 'Artigos'
@@ -81,8 +91,8 @@ export function normalizeArticle(data) {
     return normalized;
 }
 
-export function validateProduct(data) {
-    const errors = [];
+export function validateProduct(data: ProductInput): ValidationResult {
+    const errors: string[] = [];
     
     if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
         errors.push('Nome é obrigatório');
@@ -136,8 +146,8 @@ export function validateProduct(data) {
     };
 }
 
-export function normalizeProduct(data) {
-    const normalized = {
+export function normalizeProduct(data: ProductInput): NormalizedProduct {
+    const normalized: NormalizedProduct = {
         name: (data.name || '').trim(),
         description: (data.description || '').trim() || '',
         price: Number(data.price) || 0,
@@ -154,8 +164,8 @@ export function normalizeProduct(data) {
     return normalized;
 }
 
-export function validateSupplier(data) {
-    const errors = [];
+export function validateSupplier(data: SupplierInput): ValidationResult {
+    const errors: string[] = [];
     
     // Validações básicas
     if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
@@ -185,9 +195,11 @@ export function validateSupplier(data) {
     }
     
     // Taxa de comissão
-    if (data.commissionRate === undefined || data.commissionRate === null || isNaN(data.commissionRate)) {
+    // `isNaN(x)` do JS coage o argumento; `Number.isNaN(Number(x))` e
+    // exatamente equivalente para qualquer x, e e o que compila em strict.
+    if (data.commissionRate === undefined || data.commissionRate === null || Number.isNaN(Number(data.commissionRate))) {
         errors.push('Taxa de comissão é obrigatória');
-    } else if (data.commissionRate < 0 || data.commissionRate > 1) {
+    } else if (Number(data.commissionRate) < 0 || Number(data.commissionRate) > 1) {
         errors.push('Taxa de comissão deve estar entre 0 e 1');
     }
     
@@ -242,7 +254,7 @@ export function validateSupplier(data) {
     };
 }
 
-export function normalizeSupplier(data) {
+export function normalizeSupplier(data: SupplierInput): NormalizedSupplier {
     // Determinar valores padrão baseados no tipo
     const type = data.type || (data.isDefault ? 'own' : 'third_party');
     const isDefault = data.isDefault || (type === 'own');
@@ -290,8 +302,8 @@ export function normalizeSupplier(data) {
     };
 }
 
-export function validateComment(content) {
-    const errors = [];
+export function validateComment(content: unknown): ValidationResult {
+    const errors: string[] = [];
     
     if (!content || typeof content !== 'string') {
         return { valid: false, errors: ['Comentário é obrigatório'] };
@@ -313,6 +325,6 @@ export function validateComment(content) {
     };
 }
 
-export function normalizeComment(content) {
+export function normalizeComment(content: string | null | undefined): string {
     return (content || '').trim();
 }

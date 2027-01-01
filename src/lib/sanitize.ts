@@ -33,10 +33,10 @@ const ARTICLE_CONFIG = {
  * Sanitiza HTML de artigo/crônica para renderização segura.
  * Use SEMPRE antes de dangerouslySetInnerHTML.
  *
- * @param {string} dirty - HTML não confiável
- * @returns {string} HTML seguro para renderizar
+ * @param dirty - HTML não confiável
+ * @returns HTML seguro para renderizar
  */
-export function sanitizeArticleHtml(dirty) {
+export function sanitizeArticleHtml(dirty: string | null | undefined): string {
     if (!dirty) return '';
     return DOMPurify.sanitize(String(dirty), ARTICLE_CONFIG);
 }
@@ -47,10 +47,10 @@ export function sanitizeArticleHtml(dirty) {
  * Usar isto — e não `div.innerHTML = html; div.textContent` — porque atribuir a
  * innerHTML já dispara handlers como onerror de <img> antes de qualquer leitura.
  *
- * @param {string} dirty - HTML não confiável
- * @returns {string} Texto puro
+ * @param dirty - HTML não confiável
+ * @returns Texto puro
  */
-export function stripHtml(dirty) {
+export function stripHtml(dirty: string | null | undefined): string {
     if (!dirty) return '';
     return DOMPurify.sanitize(String(dirty), {
         ALLOWED_TAGS: [],

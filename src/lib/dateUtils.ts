@@ -1,20 +1,22 @@
-export function formatRelativeTime(timestamp) {
+import type { MaybeTimestamp } from '../types';
+
+export function formatRelativeTime(timestamp: MaybeTimestamp): string {
     if (!timestamp) return '';
     
     const now = new Date();
-    let date;
+    let date: Date;
     
-    if (timestamp.toDate) {
+    if (timestamp instanceof Date) {
+        date = timestamp;
+    } else if (typeof timestamp.toDate === 'function') {
         date = timestamp.toDate();
     } else if (timestamp.seconds) {
         date = new Date(timestamp.seconds * 1000);
-    } else if (timestamp instanceof Date) {
-        date = timestamp;
     } else {
         return '';
     }
     
-    const diffInSeconds = Math.floor((now - date) / 1000);
+    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
     
     if (diffInSeconds < 60) {
         return 'há poucos segundos';
@@ -49,10 +51,14 @@ export function formatRelativeTime(timestamp) {
     return `há ${diffInYears} ${diffInYears === 1 ? 'ano' : 'anos'}`;
 }
 
-export function formatDate(timestamp) {
+export function formatDate(timestamp: MaybeTimestamp): string {
     if (!timestamp) return '';
     
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
+    const date = timestamp instanceof Date
+        ? timestamp
+        : (typeof timestamp.toDate === 'function'
+            ? timestamp.toDate()
+            : new Date((timestamp.seconds ?? 0) * 1000));
     return date.toLocaleDateString('pt-BR', {
         day: 'numeric',
         month: 'long',
