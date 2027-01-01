@@ -1,6 +1,6 @@
 # PROJECT_STATE — O Irmãozinho
 
-**Versão:** 2.3 (refatoração de backend — TS + Postgres; Fase 1 **aprovada, mergeada e com CI verde**)
+**Versão:** 2.4 (refatoração de backend — TS + Postgres; Fase 1 concluída, Fase 2 com OS emitidas)
 **Data:** 2027-01-01
 **Mantenedor:** CEO/CTO (Claude LLM)
 
@@ -11,7 +11,7 @@
 **O projeto entrou em refatoração de backend.** Decisão do PO em 2026-12-31: sair de
 Firebase/Firestore para **TypeScript + Postgres (Supabase) + API própria no Cloud Run**,
 com ports/adapters nas bordas e paginação estruturada. Plano completo, diagnóstico medido
-e decisões D-01..D-15 em `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md`.
+e decisões D-01..D-17 em `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md`.
 
 **A Fase 0 (governança) está concluída.** `AGENTS.md` foi para a v2.0 e
 `PROJECT_CONTEXT.md` para a v2.0 — a v1.3 do `AGENTS.md` proibia explicitamente Postgres e
@@ -93,17 +93,34 @@ porque a camada que eles corrigiam está sendo substituída.
    proíbe a refatoração, e não tem nada da Fase 1. `release` **já está no remoto**
    (`origin/release`, desde 2026-12-31) e com CI verde, então sessões externas de CLI Agent
    já conseguem fazer checkout dela.
-2. **OS de provisionamento** — Cloud Run, projeto Supabase, Secret Manager. Exige
+2. **OS de provisionamento** — **atenção à ordem:** a OS_REFACTOR_003 faz o SPA chamar
+   `/api/content`, que só existe onde a API estiver rodando. A branch dela pode ser mergeada
+   em `release`, mas **promover `release` → `main` sem API no ar quebra o site**. Provisionar
+   tem que vir antes da promoção — não antes do merge. — Cloud Run, projeto Supabase, Secret Manager. Exige
    credencial e passo humano; não cabe na OS_REFACTOR_001. **Entrada obrigatória:** a
    investigação de D-12 no relatório da OS_REFACTOR_001 — não há conflito de região
    (`southamerica-east1` no rewrite ∩ `sa-east-1` no Supabase), mas o rewrite **exige
    Ingress "All"** no Cloud Run, o que impede restringir o ingresso por rede, e a região do
    Supabase **não pode ser trocada depois**. É também aqui que o CI passa a ter como rodar.
-3. **Fase 2 — `content` ponta a ponta.** É o molde das Fases 3 e 4; merece a revisão mais
-   rigorosa do CTO. Não iniciar antes da Fase 1 aprovada. **Ler antes:** as duas correções
-   registradas no relatório da OS_REFACTOR_001 — projeção explícita obrigatória em toda
-   leitura pública de repositório (o `strict: true` não pega campo a mais vazando por
-   tipagem estrutural) e cast explícito no keyset.
+3. **Fase 2 — OS emitidas em 2027-01-01, duas, estritamente sequenciais:**
+   - **`docs/os/OS_REFACTOR_002_SPA_TYPESCRIPT.md`** — migra o SPA inteiro para TypeScript
+     (decisão do PO, D-16). **Só linguagem**: Firestore intacto, zero mudança de
+     comportamento, mesma contagem de 343 testes. Porte G, 87 arquivos, ~18.400 linhas.
+   - **`docs/os/OS_REFACTOR_003_CONTENT_PONTA_A_PONTA.md`** — `content` ponta a ponta, já
+     sobre o SPA tipado. **Bloqueada pela 002.** Porte G.
+
+   Separadas porque um diff com 87 arquivos trocando de linguagem **e** a fonte de verdade de
+   `content` mudando é irrevisável — e a Fase 2 é o molde que as Fases 3 e 4 copiam.
+
+   **Dois achados do levantamento de 2027-01-01, ambos registrados nas OS:**
+   (a) o SPA **nunca teve TypeScript** (sem `tsconfig`, sem a dependência, lint só de
+   `.js,.jsx`), apesar do `AGENTS.md` §2.1 afirmar o contrário desde a Fase 0;
+   (b) **nenhuma das 6 páginas de `content` tem teste** — só `Checkout.integration` e
+   `SupplierEditor` existem sob `pages/`. A OS_003 exige teste por página religada.
+
+   **Ler antes:** as duas correções do relatório da OS_REFACTOR_001 — projeção explícita
+   obrigatória em toda leitura pública de repositório (`strict: true` não pega campo a mais
+   vazando por tipagem estrutural) e cast explícito no keyset.
 4. **Fases 3 e 4** (comments/likes ∥ loja) — a partir daqui o paralelismo paga.
 5. **Fase 5** — corte: desliga Firestore, remove SDK do cliente, apaga rules.
 
@@ -120,7 +137,7 @@ de pedido/pagamento que está sendo substituído, e reabre D-07.
 |---|---|---|
 | **Fase 1 do refactor — OS_REFACTOR_001 (2026-12-31)** | Esqueleto `api/` em TS strict: Fastify + Zod + Drizzle + Postgres, ports/adapters, sessão opaca com argon2id, **autorização que nega por default**, envelope de paginação keyset, `/api/health` real, Dockerfile e CI. 95 testes novos contra Postgres real | ✅ Código concluído, **aguardando revisão do CTO** — `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md`, branch `feature/os-refactor-001-esqueleto-api` |
 | **Fase 0 do refactor (2026-12-31)** | `AGENTS.md` v2.0 + `PROJECT_CONTEXT.md` v2.0 para a arquitetura alvo; D-08..D-15; modelo de branches `release`/`main` | ✅ Concluída pelo CTO — commits `aa97b8c`, `eb5d66c`, `f829502` |
-| **Decisão de refatorar o backend (2026-12-31)** | Sair de Firebase para TS + Postgres + API própria. Diagnóstico medido, 6 fases, D-01..D-15 | ✅ Aprovada pelo PO — `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md` |
+| **Decisão de refatorar o backend (2026-12-31)** | Sair de Firebase para TS + Postgres + API própria. Diagnóstico medido, 6 fases, D-01..D-17 | ✅ Aprovada pelo PO — `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md` |
 | OS_PAYMENT_001 (2026-08-17) | Sela a abstração de gateway (V3/V4/V5): `gateway` do pedido vem da config, roteamento por pedido, secrets centralizados, webhook sem formato do MP | ✅ Código concluído, aguardando revisão do CTO — `docs/execution-reports/EXECUTION_REPORT_OS_PAYMENT_001.md` |
 | Loja em construção (2026-08-17) | `/store` e `/checkout` apontam para página temporária enquanto o pagamento é revisto (decisão do PO) | ✅ Em `main` — reativação descrita em §1 item 0 |
 | Estudo Asaas (2026-08-17) | Viabilidade de trocar/coexistir o gateway. **Conclusão: não migrar agora** (custo maior no perfil da loja + PCI-DSS no cartão); reabrir se o marketplace com split andar | ✅ `docs/arquitetura/ESTUDO_GATEWAY_ASAAS.md` — decisão do PO |

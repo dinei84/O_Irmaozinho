@@ -238,6 +238,32 @@ Não tabela de roles separada. Duas roles (`admin`/`user`) não justificam junç
 numa coluna é tabela do mesmo jeito — satisfaz §4.3 sem cerimônia. Mesmo espírito de D-11:
 estrutura onde ela paga, não por simetria.
 
+### D-16 — SPA inteiro para TypeScript, em OS própria
+**Decisão do Product Owner, 2027-01-01.** O `AGENTS.md` §2.1 já declarava TypeScript no
+frontend, mas o repositório não tinha `typescript`, nem `tsconfig`, nem lint de `.ts` — 59
+`.jsx` e 28 `.js`, ~18.400 linhas. A divergência passou despercebida porque toda OS anterior
+era de backend ou de UI.
+
+O PO optou por migrar **o SPA inteiro**, não só `src/services`, ciente do custo. O CTO dividiu
+a execução em duas OS sequenciais (`OS_REFACTOR_002` e `OS_REFACTOR_003`): linguagem e dado
+não entram no mesmo diff, porque a Fase 2 é o molde e precisa ser revisável linha a linha.
+
+Ressalva registrada: cerca de um terço das linhas é código da loja, que a Fase 4 reescreve.
+A OS_002 manda convertê-lo **mecanicamente, sem refinamento**, para limitar o desperdício que
+o `AGENTS.md` §2.0 regra 2 alerta.
+
+### D-17 — `content` sem coluna de contador
+**Decisão do CTO, 2027-01-01.** `likesCount`/`commentsCount` vivem hoje no documento de
+`content`, mantidos por `increment()` manual a partir de `likeService` e `commentService` —
+serviços que a Fase 2 não migra. Tirar `content` do Firestore sem mais nada quebra os dois.
+
+A tabela `content` nasce **sem contador**: o §3.4 proíbe agregado mantido à mão por código de
+aplicação, e o §2.0 regra 3 proíbe duas fontes de verdade. Durante a janela até a Fase 3, a
+contagem de likes passa a ser derivada da própria coleção `likes` por agregação
+(`getCountFromServer`), e `commentsCount` some sem substituto — nenhum `.jsx` exibia esse
+número. Efeito colateral positivo: o padrão `increment()` manual morre antes da Fase 3, e a
+contagem fica sempre correta em vez de congelada.
+
 ## 5. Fasamento
 
 Revisado após §2.3 itens 4 e 5. A Fase de auth, originalmente apontada como a mais
@@ -246,8 +272,8 @@ arriscada, deixou de ser: com um único usuário, migrar auth é recriar uma con
 | Fase | Escopo | Observação |
 |---|---|---|
 | **0** | ✅ **CONCLUÍDA** (2026-12-31) — `AGENTS.md` v2.0, `PROJECT_CONTEXT.md` v2.0, D-08..D-15, modelo de branches `release`/`main` | Sem código. Bloqueava todas as outras |
-| **1** | 📋 **OS EMITIDA** — `docs/os/OS_REFACTOR_001_ESQUELETO_API_AUTH.md`. Esqueleto `api/` em TS, ports, Postgres + migrations, CI, testes de integração, **auth** | Auth sobe para cá: é barato com 1 usuário e tudo a jusante depende dele. Entrega `/health` + suíte verde |
-| **2** | **`content` ponta a ponta** (artigos/crônicas) | **O molde.** Público, read-heavy, risco mínimo. Prova a cadeia inteira: DDL → repository → service → controller → client → página |
+| **1** | ✅ **CONCLUÍDA** (2026-12-31, CI verde em 2027-01-01) — 20/20 do DoD, mergeada em `release` | — |
+| **2** | 📋 **OS EMITIDAS — duas, sequenciais** (2027-01-01): `OS_REFACTOR_002` (SPA inteiro para TypeScript, decisão do PO — só linguagem, Firestore intacto) e `OS_REFACTOR_003` (`content` ponta a ponta) | **O molde.** Público, read-heavy, risco mínimo. Prova a cadeia inteira: DDL → repository → use-case → controller → cliente → página. Separadas porque um diff com 87 arquivos trocando de linguagem **e** a fonte de verdade de `content` mudando é irrevisável |
 | **3** | `comments` + `likes` | Resolve de quebra os contadores desnormalizados (`likesCount`/`commentsCount`): em Postgres some a classe inteira de bug de contador fora de sincronia |
 | **4** | Loja: `products`, `suppliers`, `orders`, pagamento | Loja desligada ⇒ dá para fazer certo: estoque em transação real, `orders` normalizado, gateway portado |
 | **5** | Corte: desliga Firestore, remove SDK do cliente, apaga rules e seus 23 testes | — |
