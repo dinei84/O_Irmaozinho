@@ -1,0 +1,43 @@
+{
+  // Configuracao do TypeScript do SPA (`src/`). E SEPARADA de `api/tsconfig.json`:
+  // aquele e outro projeto, com outro target (Node 20, module NodeNext, sem DOM e
+  // sem JSX). Os dois nunca devem ser unificados — OS_REFACTOR_002, decisao 1.
+  //
+  // Quem EMITE o bundle e o Vite (esbuild/rollup). O `tsc` aqui so checa tipos:
+  // `noEmit: true` + `npm run typecheck`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    // "bundler" e o modo pensado para Vite/esbuild: resolve `exports` do
+    // package.json sem exigir extensao no import, como o bundler faz em runtime.
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "noEmit": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+
+    // `true` por necessidade de terceiros, NAO para mascarar erro nosso: nenhum
+    // arquivo de `src/` e `.d.ts` alem de `src/vite-env.d.ts` (uma linha de
+    // reference). O `src/` inteiro segue checado em `strict`.
+    "skipLibCheck": true,
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  // So `src/`. Os arquivos de configuracao da raiz (vite.config.js,
+  // vitest.config.js, tailwind.config.js, postcss.config.js) seguem em JS e fora
+  // do escopo desta OS, que converte `src/`.
+  "include": ["src"]
+}

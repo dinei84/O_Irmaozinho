@@ -6,6 +6,17 @@
  * Nota: `functions/` (Node CommonJS) tem runtime e estilo próprios e é ignorado
  * aqui — o lint do front não deve aplicar regras de browser/JSX ao backend.
  * `dist/`, `node_modules` e `coverage/` são saída de build, ignorados.
+ * `api/` tem o ESLint próprio dele (`api/eslint.config.js`) e é ignorado aqui.
+ *
+ * OS_REFACTOR_002: o `src/` passou a ser TypeScript. O `override` de `.ts/.tsx`
+ * no fim troca o parser para `@typescript-eslint/parser` nesses arquivos — o
+ * parser padrão do ESLint não entende anotação de tipo.
+ *
+ * Os pacotes usados são `@typescript-eslint/parser` e
+ * `@typescript-eslint/eslint-plugin`, separados. O pacote unificado
+ * `typescript-eslint` v8 só expõe API de flat config (ESLint 9), e este projeto
+ * está no ESLint 8 com `.eslintrc` — ele foi instalado e depois removido por não
+ * ser referenciado em lugar nenhum.
  */
 module.exports = {
     root: true,
@@ -33,7 +44,8 @@ module.exports = {
         'node_modules',
         'coverage',
         'functions',
-        'garbage'
+        'garbage',
+        'api'
     ],
     rules: {
         // React 17+ (transform automático do Vite): não exige `import React` no JSX.
@@ -47,5 +59,39 @@ module.exports = {
         'no-unused-vars': 'warn',
         'react-hooks/exhaustive-deps': 'warn',
         'react-refresh/only-export-components': 'warn'
-    }
+    },
+    overrides: [
+        {
+            files: ['**/*.ts', '**/*.tsx'],
+            parser: '@typescript-eslint/parser',
+            parserOptions: {
+                ecmaVersion: 'latest',
+                sourceType: 'module',
+                ecmaFeatures: { jsx: true }
+            },
+            plugins: ['@typescript-eslint'],
+            extends: [
+                'plugin:@typescript-eslint/recommended'
+            ],
+            rules: {
+                // Em TS, `no-unused-vars` do core dá falso positivo em tipos,
+                // enums e sobrecargas. A regra equivalente do plugin é a que
+                // entende o que é só tipo. Mantida como aviso pelo mesmo motivo
+                // que a do core: sair verde sem esconder o ruído.
+                'no-unused-vars': 'off',
+                '@typescript-eslint/no-unused-vars': 'warn',
+                // Proibido por DoD item 11 — `any` só com justificativa na linha.
+                // Erro, não aviso: é o ponto da migração.
+                '@typescript-eslint/no-explicit-any': 'error',
+                // `@ts-ignore` proibido por DoD item 12; `@ts-expect-error` é
+                // aceito com descrição.
+                '@typescript-eslint/ban-ts-comment': ['error', {
+                    'ts-ignore': true,
+                    'ts-expect-error': 'allow-with-description',
+                    'ts-nocheck': true,
+                    'ts-check': false
+                }]
+            }
+        }
+    ]
 };

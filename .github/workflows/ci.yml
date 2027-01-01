@@ -40,6 +40,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Passo novo da OS_REFACTOR_002: o SPA passou a ser TypeScript em modo
+      # `strict`, e `vite build` NAO verifica tipos (esbuild so transpila).
+      # Sem este passo, um erro de tipo chega ao merge sem ninguem ver.
+      - name: Typecheck (SPA)
+        run: npm run typecheck
+
       - name: Unit tests (Vitest)
         run: npx vitest run
 
