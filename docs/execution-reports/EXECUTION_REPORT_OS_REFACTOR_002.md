@@ -198,6 +198,25 @@ $ git diff --stat release..HEAD | tail -1
  101 files changed, 6804 insertions(+), 5005 deletions(-)
 ```
 
+### CI na branch
+
+```
+$ gh run list --branch feature/os-refactor-002-spa-typescript --limit 5
+in_progress  docs: relatorio de execucao da OS_REFACTOR_002  CI  feature/os-refactor-002-spa-typescript  push  53148791919  31s  2027-01-01T14:01:42Z
+
+$ gh run view 53148791919
+✓ feature/os-refactor-002-spa-typescript CI · 53148791919
+Triggered via push about 2 minutes ago
+
+JOBS
+✓ test in 1m48s (ID 164583003553)
+```
+
+Todos os passos passaram, **incluindo o `Typecheck (SPA)` novo e o
+`Firestore Security Rules tests`** (que esta OS não toca). As *annotations* do run são
+os 61 warnings de lint da baseline mais os avisos de deprecação do próprio GitHub
+Actions (Node 20, `setup-java@v4`) — nenhum erro.
+
 ### `git mv` preservou o histórico (DoD: 3 arquivos)
 
 ```
@@ -254,7 +273,7 @@ A contagem **cresceu**, nenhuma flag foi perdida. `npm install` rodou só na rai
 | 13 | `api/`, `functions/`, rules intocados | ✅ | `git diff --name-only | grep` -> exit 1 |
 | 14 | `allowJs` não sobrevive ao fim | ✅ | Removido em `07ab54a`; `grep allowJs tsconfig.json` -> vazio |
 | 15 | Relatório de execução | ✅ | Este arquivo |
-| 16 | CI verde na branch | ⏳ | Push feito; resultado anotado na entrega ao CTO |
+| 16 | CI verde na branch | ✅ | `gh run view 53148791919` -> `✓ feature/os-refactor-002-spa-typescript CI` / `✓ test in 1m48s`. Saída colada abaixo |
 | 17 | Verificação manual no navegador | ❌ **NÃO FEITA** | Esta OS **não prova que o SPA funciona** — prova que compila, passa nos mesmos testes e builda. As 6 páginas de `content` não têm teste nenhum. A validação de tela é do PO, antes de `release` -> `main` (AGENTS.md §9.7) |
 
 **Item 17 está marcado como não cumprido de propósito.** Marcar verificação manual sem
