@@ -7,9 +7,29 @@ import { useAuth } from '../../contexts/AuthContext';
  * Componente de formulário para dados do cliente
  * Puxa dados do usuário logado quando disponível
  */
-const CustomerDataForm = ({ value, onChange, errors = {} }) => {
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+/** Campos do formulario de dados do cliente. */
+export interface CustomerFormData {
+    name: string;
+    email: string;
+    phone: string;
+    /** CPF/CNPJ */
+    document: string;
+}
+
+export interface CustomerDataFormProps {
+    value?: CustomerFormData | null;
+    onChange: (data: CustomerFormData) => void;
+    errors?: Partial<Record<keyof CustomerFormData, string>>;
+}
+
+const CustomerDataForm = ({ value, onChange, errors = {} }: CustomerDataFormProps) => {
     const { currentUser } = useAuth();
-    const [formData, setFormData] = useState(value || {
+    const [formData, setFormData] = useState<CustomerFormData>(value || {
         name: '',
         email: '',
         phone: '',
@@ -38,7 +58,7 @@ const CustomerDataForm = ({ value, onChange, errors = {} }) => {
     }, [value]);
 
     // Formatar CPF/CNPJ
-    const formatDocument = (doc) => {
+    const formatDocument = (doc: string) => {
         doc = doc.replace(/\D/g, '');
         
         if (doc.length <= 11) {
@@ -58,7 +78,7 @@ const CustomerDataForm = ({ value, onChange, errors = {} }) => {
     };
 
     // Formatar telefone
-    const formatPhone = (phone) => {
+    const formatPhone = (phone: string) => {
         phone = phone.replace(/\D/g, '');
         if (phone.length <= 10) {
             phone = phone.replace(/(\d{2})(\d)/, '($1) $2');
@@ -70,7 +90,7 @@ const CustomerDataForm = ({ value, onChange, errors = {} }) => {
         return phone;
     };
 
-    const handleChange = (field, value) => {
+    const handleChange = (field: keyof CustomerFormData, value: string) => {
         let formattedValue = value;
         
         if (field === 'document') {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTextToSpeech } from '../../../hooks/useTextToSpeech';
 import { sanitizeArticleHtml } from '../../../lib/sanitize';
 
@@ -6,12 +7,18 @@ import { sanitizeArticleHtml } from '../../../lib/sanitize';
  * Componente que envolve o texto e destaca parágrafos durante a leitura
  * Divide o texto em parágrafos e destaca o atual baseado em estimativa de tempo
  */
-const HighlightableText = ({ text, children, className = '' }) => {
+export interface HighlightableTextProps {
+    text?: string;
+    children?: ReactNode;
+    className?: string;
+}
+
+const HighlightableText = ({ text, children, className = '' }: HighlightableTextProps) => {
     const { isPlaying, rate } = useTextToSpeech();
     const [currentParagraphIndex, setCurrentParagraphIndex] = useState(-1);
-    const containerRef = useRef(null);
-    const paragraphRefs = useRef([]);
-    const timeoutsRef = useRef([]);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const paragraphRefs = useRef<Array<HTMLParagraphElement | null>>([]);
+    const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     // Dividir texto em parágrafos (usar quebras de linha duplas ou simples)
     const paragraphs = React.useMemo(() => {
@@ -34,7 +41,7 @@ const HighlightableText = ({ text, children, className = '' }) => {
             const wordsPerSecond = wordsPerMinute / 60;
 
             // Calcular intervalo entre parágrafos
-            const calculateParagraphDuration = (paragraphText) => {
+            const calculateParagraphDuration = (paragraphText: string) => {
                 const wordCount = paragraphText.trim().split(/\s+/).length;
                 return Math.max(500, (wordCount / wordsPerSecond) * 1000); // mínimo 500ms
             };
@@ -51,9 +58,9 @@ const HighlightableText = ({ text, children, className = '' }) => {
             // Configurar intervalos para cada parágrafo
             let accumulatedTime = 0;
 
-            paragraphs.forEach((para, index) => {
+            paragraphs.forEach((para: string, index: number) => {
                 if (index > 0) {
-                    accumulatedTime += calculateParagraphDuration(paragraphs[index - 1]);
+                    accumulatedTime += calculateParagraphDuration(paragraphs[index - 1] as string);
 
                     const timeout = setTimeout(() => {
                         setCurrentParagraphIndex(index);

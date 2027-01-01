@@ -4,17 +4,35 @@ import { QrCode, Copy, Check, Loader2, Clock } from 'lucide-react';
 import Card, { CardBody } from '../ui/Card';
 import { onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import type { Order } from '../../types';
 
 /**
  * Componente para exibir QR Code PIX e acompanhar pagamento
  * Monitora o status do pagamento em tempo real apenas para exibição visual
  * A lógica de aprovação e navegação é gerenciada pelo componente pai (Checkout.jsx)
  */
-const PixPaymentForm = ({ orderId, pixData }) => {
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+/** Bloco `pix` devolvido pela Cloud Function de pagamento. */
+export interface PixData {
+    qrCode?: string;
+    qrCodeBase64?: string;
+    expiresAt?: number | { toMillis?: () => number };
+}
+
+export interface PixPaymentFormProps {
+    orderId?: string;
+    pixData?: PixData | null;
+}
+
+const PixPaymentForm = ({ orderId, pixData }: PixPaymentFormProps) => {
     const navigate = useNavigate();
     const [copied, setCopied] = useState(false);
     const [paymentStatus, setPaymentStatus] = useState('pending'); // pending, approved, rejected
-    const [timeRemaining, setTimeRemaining] = useState(null);
+    const [timeRemaining, setTimeRemaining] = useState<{ minutes: number; seconds: number } | null>(null);
 
     // Monitorar mudanças no pedido em tempo real APENAS para atualizar UI
     // NÃO chama onPaymentApproved aqui - isso é responsabilidade do Checkout.jsx
@@ -25,7 +43,7 @@ const PixPaymentForm = ({ orderId, pixData }) => {
 
         const unsubscribe = onSnapshot(orderRef, (snapshot) => {
             if (snapshot.exists()) {
-                const order = { id: snapshot.id, ...snapshot.data() };
+                const order = { id: snapshot.id, ...snapshot.data() } as Order;
                 const status = order.payment?.status || 'pending';
 
                 // Apenas atualiza o status visual local
@@ -43,7 +61,8 @@ const PixPaymentForm = ({ orderId, pixData }) => {
 
         const interval = setInterval(() => {
             const now = new Date().getTime();
-            const expiresAt = pixData.expiresAt?.toMillis?.() || pixData.expiresAt;
+            const expiresAt = (pixData.expiresAt as { toMillis?: () => number })?.toMillis?.()
+                || (pixData.expiresAt as number);
             const remaining = Math.max(0, expiresAt - now);
 
             if (remaining <= 0) {

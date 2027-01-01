@@ -3,11 +3,29 @@ import { FileText, Copy, Check, Loader2, ExternalLink, Calendar } from 'lucide-r
 import Card, { CardBody } from '../ui/Card';
 import { onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import type { Order } from '../../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+/** Bloco `boleto` devolvido pela Cloud Function de pagamento. */
+export interface BoletoData {
+    pdfUrl?: string;
+    barcode?: string;
+    barcodeFormatted?: string;
+    dueDate?: number | { toMillis?: () => number; seconds?: number };
+}
+
+export interface BoletoPaymentFormProps {
+    orderId?: string;
+    boletoData?: BoletoData | null;
+}
 
 /**
  * Exibe link do boleto, código de barras e acompanha status do pagamento
  */
-const BoletoPaymentForm = ({ orderId, boletoData }) => {
+const BoletoPaymentForm = ({ orderId, boletoData }: BoletoPaymentFormProps) => {
     const [copied, setCopied] = useState(false);
     const [paymentStatus, setPaymentStatus] = useState('pending');
 
@@ -17,7 +35,7 @@ const BoletoPaymentForm = ({ orderId, boletoData }) => {
         const orderRef = doc(db, 'orders', orderId);
         const unsubscribe = onSnapshot(orderRef, (snapshot) => {
             if (snapshot.exists()) {
-                const order = { id: snapshot.id, ...snapshot.data() };
+                const order = { id: snapshot.id, ...snapshot.data() } as Order;
                 const status = order.payment?.status || 'pending';
                 setPaymentStatus(status);
             }
@@ -44,7 +62,7 @@ const BoletoPaymentForm = ({ orderId, boletoData }) => {
         const due = boletoData?.dueDate;
         if (!due) return null;
         
-        let ms;
+        let ms: number;
         if (typeof due === 'number') {
             ms = due;
         } else if (due?.toMillis && typeof due.toMillis === 'function') {

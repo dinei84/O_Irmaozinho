@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import type { ChangeEvent } from 'react';
 import { MapPin, Loader2 } from 'lucide-react';
 import Card, { CardBody } from '../ui/Card';
 
@@ -6,9 +7,41 @@ import Card, { CardBody } from '../ui/Card';
  * Componente de formulário para endereço de entrega
  * Inclui integração com ViaCEP para preenchimento automático
  */
-const ShippingAddressForm = ({ value, onChange, errors = {} }) => {
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+/** Campos do formulario de endereco de entrega. */
+export interface ShippingAddressFormData {
+    street: string;
+    number?: string;
+    complement: string;
+    neighborhood: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    country: string;
+}
+
+/** Resposta do ViaCEP, so os campos usados. */
+interface ViaCepResponse {
+    erro?: boolean;
+    logradouro?: string;
+    bairro?: string;
+    localidade?: string;
+    uf?: string;
+}
+
+export interface ShippingAddressFormProps {
+    value?: ShippingAddressFormData | null;
+    onChange: (data: ShippingAddressFormData) => void;
+    errors?: Partial<Record<keyof ShippingAddressFormData, string>>;
+}
+
+const ShippingAddressForm = ({ value, onChange, errors = {} }: ShippingAddressFormProps) => {
     const [loadingCep, setLoadingCep] = useState(false);
-    const [formData, setFormData] = useState(value || {
+    const [formData, setFormData] = useState<ShippingAddressFormData>(value || {
         street: '',
         complement: '',
         neighborhood: '',
@@ -36,7 +69,7 @@ const ShippingAddressForm = ({ value, onChange, errors = {} }) => {
         setLoadingCep(true);
         try {
             const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-            const data = await response.json();
+            const data = await response.json() as ViaCepResponse;
 
             if (!data.erro) {
                 const newFormData = {
@@ -57,7 +90,7 @@ const ShippingAddressForm = ({ value, onChange, errors = {} }) => {
     };
 
     // Formatar CEP
-    const handleCepChange = (e) => {
+    const handleCepChange = (e: ChangeEvent<HTMLInputElement>) => {
         let cep = e.target.value.replace(/\D/g, '');
         if (cep.length > 8) cep = cep.slice(0, 8);
         if (cep.length > 5) {
@@ -69,7 +102,7 @@ const ShippingAddressForm = ({ value, onChange, errors = {} }) => {
         onChange(newFormData);
     };
 
-    const handleChange = (field, value) => {
+    const handleChange = (field: keyof ShippingAddressFormData, value: string) => {
         const newFormData = { ...formData, [field]: value };
         setFormData(newFormData);
         onChange(newFormData);

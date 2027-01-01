@@ -7,15 +7,19 @@ import { useTextToSpeech } from '../../../hooks/useTextToSpeech';
  * Componente que aparece quando o usuário seleciona um trecho de texto
  * Permite ouvir apenas o trecho selecionado com controles de play/pause/stop
  */
-const TextSelectionControls = ({ onClose }) => {
+export interface TextSelectionControlsProps {
+    onClose?: () => void;
+}
+
+const TextSelectionControls = ({ onClose }: TextSelectionControlsProps) => {
     const [selectedText, setSelectedText] = useState('');
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const { isSupported, speak, pause, resume, stop, isPlaying, isPaused } = useTextToSpeech();
-    const containerRef = useRef(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         const handleSelection = () => {
-            const selection = window.getSelection();
+            const selection = window.getSelection()!;
             const text = selection.toString().trim();
 
             if (text.length > 0) {
@@ -33,9 +37,9 @@ const TextSelectionControls = ({ onClose }) => {
             }
         };
 
-        const handleClickOutside = (event) => {
-            if (containerRef.current && !containerRef.current.contains(event.target)) {
-                const selection = window.getSelection();
+        const handleClickOutside = (event: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+                const selection = window.getSelection()!;
                 if (selection.toString().trim().length === 0) {
                     setSelectedText('');
                     if (onClose) onClose();
@@ -72,7 +76,7 @@ const TextSelectionControls = ({ onClose }) => {
     };
 
     const handleClose = () => {
-        window.getSelection().removeAllRanges();
+        window.getSelection()!.removeAllRanges();
         setSelectedText('');
         if (onClose) onClose();
     };

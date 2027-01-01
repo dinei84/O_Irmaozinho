@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 
+/**
+ * Evento `beforeinstallprompt`, que nao esta na lib DOM padrao do TypeScript
+ * (e uma extensao de navegadores Chromium). Tipado aqui com o minimo que o
+ * componente usa.
+ */
+interface BeforeInstallPromptEvent extends Event {
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 const DISMISS_KEY = 'oirmaozinho:pwa-dismissed';
 const REAPPEAR_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -17,7 +27,7 @@ function BrandMark() {
 }
 
 export default function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
@@ -28,7 +38,7 @@ export default function InstallPrompt() {
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
     setIsIOS(iOS && !standalone);
 
@@ -36,9 +46,9 @@ export default function InstallPrompt() {
     const recentlyDismissed =
       dismissedAt && Date.now() - dismissedAt < REAPPEAR_MS;
 
-    const handler = (e) => {
+    const handler = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('beforeinstallprompt', handler);
 

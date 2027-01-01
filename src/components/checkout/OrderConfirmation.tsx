@@ -3,11 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Package, Home } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Button from '../ui/Button';
+import type { Order } from '../../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+export interface OrderConfirmationProps {
+    orderId?: string;
+    orderData?: Partial<Order> | null;
+}
 
 /**
  * Página de confirmação após pedido criado
  */
-const OrderConfirmation = ({ orderId, orderData }) => {
+const OrderConfirmation = ({ orderId, orderData }: OrderConfirmationProps) => {
     const navigate = useNavigate();
 
     return (
@@ -57,11 +67,11 @@ const OrderConfirmation = ({ orderId, orderData }) => {
                                     <div className="flex justify-between">
                                         <span className="text-text-secondary">Método de Pagamento:</span>
                                         <span className="font-semibold text-secondary">
-                                            {{
+                                            {({
                                                 pix: 'PIX',
                                                 boleto: 'Boleto',
                                                 credit_card: 'Cartão de Crédito'
-                                            }[orderData.payment.method] || orderData.payment.method}
+                                            } as Record<string, string>)[orderData.payment.method] || orderData.payment.method}
                                         </span>
                                     </div>
                                 )}
@@ -87,7 +97,7 @@ const OrderConfirmation = ({ orderId, orderData }) => {
                                     <strong>Pagamento com cartão processado.</strong> Você receberá um email de confirmação em breve.
                                 </>
                             )}
-                            {!['pix', 'boleto', 'credit_card'].includes(orderData?.payment?.method) && (
+                            {!['pix', 'boleto', 'credit_card'].includes(orderData?.payment?.method as string) && (
                                 <>
                                     Você receberá um email de confirmação em breve. Acompanhe o status em &quot;Meus Pedidos&quot;.
                                 </>

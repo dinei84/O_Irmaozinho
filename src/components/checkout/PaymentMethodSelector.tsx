@@ -6,7 +6,22 @@ import Card, { CardBody } from '../ui/Card';
  * Componente para seleção de método de pagamento
  * Suporta: PIX, Boleto e Cartão de Crédito
  */
-const PaymentMethodSelector = ({ selectedMethod, onSelect, availableMethods = ['pix', 'boleto', 'credit_card'] }) => {
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+export interface PaymentMethodSelectorProps {
+    selectedMethod?: string;
+    onSelect: (methodId: string) => void;
+    availableMethods?: string[];
+}
+
+const PaymentMethodSelector = ({
+    selectedMethod,
+    onSelect,
+    availableMethods = ['pix', 'boleto', 'credit_card']
+}: PaymentMethodSelectorProps) => {
     const methods = [
         {
             id: 'pix',
@@ -34,7 +49,7 @@ const PaymentMethodSelector = ({ selectedMethod, onSelect, availableMethods = ['
         }
     ];
 
-    const handleSelect = (methodId) => {
+    const handleSelect = (methodId: string) => {
         const method = methods.find(m => m.id === methodId);
         if (method && method.available && !method.comingSoon) {
             onSelect(methodId);

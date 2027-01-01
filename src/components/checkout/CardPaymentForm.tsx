@@ -1,15 +1,30 @@
 import { useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { CreditCard, Loader2, AlertCircle } from 'lucide-react';
 import Card, { CardBody } from '../ui/Card';
 import Button from '../ui/Button';
 import { useMercadoPago } from '../../hooks/useMercadoPago';
 import { createCardPaymentIntent } from '../../services/paymentService';
+import { errorMessage } from '../../lib/errors';
+import type { Order, OrderCustomer } from '../../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002,
+ * item 4 do escopo). A Fase 4 reescreve o checkout inteiro.
+ */
+export interface CardPaymentFormProps {
+    orderId?: string;
+    amount?: number;
+    customer?: OrderCustomer;
+    onSuccess?: (order: Partial<Order>) => void;
+    onError?: (error: unknown) => void;
+}
 
 /**
  * Formulário de pagamento com cartão de crédito.
  * Tokenização via Mercado Pago SDK; apenas o token é enviado ao backend.
  */
-const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError }) => {
+const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError }: CardPaymentFormProps) => {
     // Ler chave pública dinamicamente para permitir mock em testes
     const publicKey = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY || '';
     const { loading: sdkLoading, error: sdkError, createCardToken } = useMercadoPago(publicKey);
@@ -21,15 +36,15 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
     const [docNumber, setDocNumber] = useState(() => (customer.document || '').replace(/\D/g, '').slice(0, 11));
     const [installments, setInstallments] = useState(1);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-    const formatCardNumber = (v) => {
+    const formatCardNumber = (v: string) => {
         const digits = v.replace(/\D/g, '').slice(0, 16);
         return digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
     };
 
-    const formatExpiry = (v) => {
+    const formatExpiry = (v: string) => {
         const digits = v.replace(/\D/g, '').slice(0, 4);
         if (digits.length >= 2) {
             return digits.slice(0, 2) + '/' + digits.slice(2);
@@ -37,17 +52,17 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
         return digits;
     };
 
-    const formatCvv = (v) => v.replace(/\D/g, '').slice(0, 4);
-    const formatDoc = (v) => v.replace(/\D/g, '').slice(0, 11);
+    const formatCvv = (v: string) => v.replace(/\D/g, '').slice(0, 4);
+    const formatDoc = (v: string) => v.replace(/\D/g, '').slice(0, 11);
 
-    const handleCardNumber = (e) => setCardNumber(formatCardNumber(e.target.value));
-    const handleExpiry = (e) => setExpiry(formatExpiry(e.target.value));
-    const handleCvv = (e) => setCvv(formatCvv(e.target.value));
-    const handleDoc = (e) => setDocNumber(formatDoc(e.target.value));
+    const handleCardNumber = (e: ChangeEvent<HTMLInputElement>) => setCardNumber(formatCardNumber(e.target.value));
+    const handleExpiry = (e: ChangeEvent<HTMLInputElement>) => setExpiry(formatExpiry(e.target.value));
+    const handleCvv = (e: ChangeEvent<HTMLInputElement>) => setCvv(formatCvv(e.target.value));
+    const handleDoc = (e: ChangeEvent<HTMLInputElement>) => setDocNumber(formatDoc(e.target.value));
 
     const parseExpiry = () => {
         const [mm, yy] = expiry.split('/');
-        let year = yy;
+        let year: string | undefined = yy;
         if (yy && yy.length === 2) {
             const currentYear = new Date().getFullYear();
             const currentCentury = Math.floor(currentYear / 100) * 100;
@@ -62,7 +77,7 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
         };
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError(null);
 
@@ -106,7 +121,7 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
                 identificationNumber: docNumber
             });
 
-            const result = await createCardPaymentIntent(orderId, token, installments);
+            const result = await createCardPaymentIntent(orderId as string, token, installments);
 
             const cardStatus = result?.card?.status || result?.status;
             if (cardStatus === 'approved' || result?.success) {
@@ -120,13 +135,14 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
                 });
             }
                 } else if (cardStatus === 'rejected' || result?.status === 'rejected') {
-                const msg = result?.card?.statusDetail || 'Pagamento recusado. Verifique os dados ou use outro cartão.';
+                const msg = (result?.card as { statusDetail?: string } | null)?.statusDetail
+                    || 'Pagamento recusado. Verifique os dados ou use outro cartão.';
             setError(msg);
                 } else {
                 setError('Não foi possível processar o pagamento. Tente novamente.');
             }
         } catch (err) {
-            setError(err.message || 'Erro ao processar pagamento.');
+            setError(errorMessage(err) || 'Erro ao processar pagamento.');
             onError?.(err);
         } finally {
             setLoading(false);
@@ -289,7 +305,7 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
                                 >
                                     {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
                                         <option key={n} value={n}>
-                                            {n}x de R$ {(amount / n).toFixed(2).replace('.', ',')}
+                                            {n}x de R$ {((amount as number) / n).toFixed(2).replace('.', ',')}
                                             {n > 1 ? ' sem juros' : ''}
                                         </option>
                                     ))}
@@ -317,7 +333,7 @@ const CardPaymentForm = ({ orderId, amount, customer = {}, onSuccess, onError })
                                 ) : (
                                     <>
                                         <CreditCard size={18} />
-                                        Pagar R$ {amount.toFixed(2).replace('.', ',')}
+                                        Pagar R$ {(amount as number).toFixed(2).replace('.', ',')}
                                     </>
                                 )}
                             </Button>

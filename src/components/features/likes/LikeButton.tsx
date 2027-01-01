@@ -3,13 +3,26 @@ import { Heart } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { toggleLike, hasUserLiked, getLikesCount } from '../../../services/likeService';
 import { motion } from 'framer-motion';
+import { errorCode, errorMessage as readErrorMessage } from '../../../lib/errors';
 
-const LikeButton = ({ contentId, initialLikesCount = 0, onLikeChange, className = '' }) => {
+export interface LikeButtonProps {
+    contentId?: string;
+    initialLikesCount?: number;
+    onLikeChange?: (liked: boolean, likesCount: number) => void;
+    className?: string;
+}
+
+const LikeButton = ({
+    contentId,
+    initialLikesCount = 0,
+    onLikeChange,
+    className = ''
+}: LikeButtonProps) => {
     const { currentUser } = useAuth();
     const [isLiked, setIsLiked] = useState(false);
     const [likesCount, setLikesCount] = useState(initialLikesCount);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [isChecking, setIsChecking] = useState(true);
 
     useEffect(() => {
@@ -70,12 +83,15 @@ const LikeButton = ({ contentId, initialLikesCount = 0, onLikeChange, className 
 
             let errorMessage = 'Erro ao curtir. Tente novamente.';
             
-            if (err.code === 'permission-denied') {
+            if (errorCode(err) === 'permission-denied') {
                 errorMessage = 'Você não tem permissão para realizar esta ação.';
-            } else if (err.code === 'unauthenticated') {
+            } else if (errorCode(err) === 'unauthenticated') {
                 errorMessage = 'Você precisa estar autenticado.';
-            } else if (err.message) {
-                errorMessage = err.message;
+            } else {
+                const message = readErrorMessage(err);
+                if (message) {
+                    errorMessage = message;
+                }
             }
 
             setError(errorMessage);

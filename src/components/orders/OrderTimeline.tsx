@@ -1,16 +1,25 @@
 import { Check, Clock, Package, Truck, Home, XCircle } from 'lucide-react';
+import type { Order } from '../../types';
 
-const OrderTimeline = ({ order }) => {
-    const formatDate = (timestamp) => {
+/*
+ * CODIGO DA LOJA — conversao MECANICA (OS_REFACTOR_002, item 4).
+ */
+export interface OrderTimelineProps {
+    order: Order;
+}
+
+const OrderTimeline = ({ order }: OrderTimelineProps) => {
+    const formatDate = (timestamp: unknown): string | null => {
         if (!timestamp) return null;
-        
-        let date;
-        if (timestamp?.toDate) {
-            date = timestamp.toDate();
-        } else if (timestamp?.seconds) {
-            date = new Date(timestamp.seconds * 1000);
+
+        const ts = timestamp as { toDate?: () => Date; seconds?: number };
+        let date: Date;
+        if (typeof ts?.toDate === 'function') {
+            date = ts.toDate();
+        } else if (ts?.seconds) {
+            date = new Date(ts.seconds * 1000);
         } else {
-            date = new Date(timestamp);
+            date = new Date(timestamp as string | number | Date);
         }
         
         return date.toLocaleDateString('pt-BR', {
@@ -34,21 +43,21 @@ const OrderTimeline = ({ order }) => {
             status: 'paid',
             label: 'Pagamento Aprovado',
             icon: Check,
-            completed: ['paid', 'processing', 'shipped', 'delivered'].includes(order.orderStatus),
+            completed: ['paid', 'processing', 'shipped', 'delivered'].includes(order.orderStatus as string),
             date: order.payment?.approvedAt
         },
         {
             status: 'processing',
             label: 'Em Processamento',
             icon: Clock,
-            completed: ['processing', 'shipped', 'delivered'].includes(order.orderStatus),
+            completed: ['processing', 'shipped', 'delivered'].includes(order.orderStatus as string),
             date: null
         },
         {
             status: 'shipped',
             label: 'Enviado',
             icon: Truck,
-            completed: ['shipped', 'delivered'].includes(order.orderStatus),
+            completed: ['shipped', 'delivered'].includes(order.orderStatus as string),
             date: order.shippedAt
         },
         {

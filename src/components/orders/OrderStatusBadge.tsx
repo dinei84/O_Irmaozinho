@@ -1,5 +1,14 @@
-const OrderStatusBadge = ({ status }) => {
-    const statusConfig = {
+export interface OrderStatusBadgeProps {
+    status?: string;
+}
+
+interface StatusConfig {
+    label?: string;
+    className: string;
+}
+
+const OrderStatusBadge = ({ status }: OrderStatusBadgeProps) => {
+    const statusConfig: Record<string, StatusConfig> = {
         pending: {
             label: 'Pendente',
             className: 'bg-yellow-100 text-yellow-800 border-yellow-200'
@@ -26,7 +35,7 @@ const OrderStatusBadge = ({ status }) => {
         }
     };
 
-    const config = statusConfig[status] || {
+    const config: StatusConfig = (status ? statusConfig[status] : undefined) || {
         label: status,
         className: 'bg-areia text-text-secondary border-borda'
     };

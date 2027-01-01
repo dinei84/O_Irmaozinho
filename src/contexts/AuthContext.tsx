@@ -24,6 +24,20 @@ export interface SignupAdditionalData {
 /** Valor exposto pelo contexto de autenticacao. */
 export interface AuthContextValue {
     currentUser: User | null;
+    /**
+     * BUG LATENTE PREEXISTENTE, encontrado pela tipagem (OS_REFACTOR_002).
+     *
+     * `ProtectedRoute`, `Login` e `SignUp` leem `loading` deste contexto, mas o
+     * `AuthProvider` NAO o expoe no `value` — ele usa o estado `loading` apenas
+     * para decidir se renderiza `children`. Ou seja: nos tres consumidores este
+     * campo e sempre `undefined`, e o ramo de "carregando" deles nunca executa.
+     *
+     * O campo e declarado aqui como opcional para que a traducao descreva o que
+     * o codigo REALMENTE le, sem mudar nada. Expor `loading` no `value`
+     * passaria a renderizar esses ramos, o que e mudanca de comportamento de UI
+     * — proibida pela decisao 3 da OS. Registrado como divida no relatorio.
+     */
+    loading?: boolean;
     userRole: Role | null;
     isAdmin: boolean;
     refreshToken: () => Promise<IdTokenResult | null>;
@@ -46,8 +60,13 @@ export interface AuthProviderProps {
 // esconde-la, e o comportamento em runtime e identico ao anterior.
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-export const useAuth = (): AuthContextValue | undefined => {
-    return useContext(AuthContext);
+export const useAuth = (): AuthContextValue => {
+    // O cast descreve o contrato sob uso correto: todo consumidor faz
+    // destructuring direto do retorno, e fora do provider `useContext` devolve
+    // `undefined` e o destructuring lanca TypeError — exatamente o que ja
+    // acontecia em JavaScript. Tipar como `| undefined` obrigaria `?.` em 25
+    // arquivos sem mudar nada em runtime.
+    return useContext(AuthContext) as AuthContextValue;
 };
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {

@@ -233,20 +233,63 @@ export interface OrderItem {
     [key: string]: unknown;
 }
 
+/** Endereco de entrega, so os campos que a UI le. */
+export interface ShippingAddress {
+    street?: string;
+    number?: string;
+    complement?: string;
+    neighborhood?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    [key: string]: unknown;
+}
+
+/** Dados do cliente do pedido, so os campos que a UI le. */
+export interface OrderCustomer {
+    name?: string;
+    email?: string;
+    phone?: string;
+    document?: string;
+    [key: string]: unknown;
+}
+
+/** Bloco `payment` do pedido, so os campos que a UI le. */
+export interface OrderPayment {
+    method?: string;
+    status?: string;
+    gatewayTransactionId?: string | null;
+    gatewayPaymentId?: string | null;
+    pix?: Record<string, unknown> | null;
+    boleto?: Record<string, unknown> | null;
+    card?: Record<string, unknown> | null;
+    approvedAt?: MaybeTimestamp;
+    rejectedAt?: MaybeTimestamp;
+    [key: string]: unknown;
+}
+
 export interface Order extends FirestoreDoc {
     userId?: string;
     items?: OrderItem[];
     total?: number;
     subtotal?: number;
     shipping?: number;
+    shippingCost?: number;
+    finalTotal?: number;
     status?: string;
+    orderStatus?: string;
     paymentStatus?: string;
-    payment?: Record<string, unknown>;
-    customer?: Record<string, unknown>;
-    shippingAddress?: Record<string, unknown>;
+    payment?: OrderPayment;
+    customer?: OrderCustomer;
+    shippingAddress?: ShippingAddress;
     statusHistory?: Array<Record<string, unknown>>;
+    tracking?: string | null;
+    internalNotes?: string | null;
     createdAt?: MaybeTimestamp;
     updatedAt?: MaybeTimestamp;
+    cancelledAt?: MaybeTimestamp;
+    shippedAt?: MaybeTimestamp;
+    deliveredAt?: MaybeTimestamp;
     [key: string]: unknown;
 }
 

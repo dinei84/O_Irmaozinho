@@ -2,20 +2,30 @@ import { useNavigate } from 'react-router-dom';
 import { Package, Calendar, CreditCard, MapPin, ChevronRight } from 'lucide-react';
 import Card, { CardBody } from '../ui/Card';
 import OrderStatusBadge from './OrderStatusBadge';
+import type { Order } from '../../types';
 
-const OrderCard = ({ order, isAdmin = false }) => {
+/*
+ * CODIGO DA LOJA — conversao MECANICA (OS_REFACTOR_002, item 4).
+ */
+export interface OrderCardProps {
+    order: Order;
+    isAdmin?: boolean;
+}
+
+const OrderCard = ({ order, isAdmin = false }: OrderCardProps) => {
     const navigate = useNavigate();
 
-    const formatDate = (timestamp) => {
+    const formatDate = (timestamp: unknown): string => {
         if (!timestamp) return 'Data não disponível';
-        
-        let date;
-        if (timestamp?.toDate) {
-            date = timestamp.toDate();
-        } else if (timestamp?.seconds) {
-            date = new Date(timestamp.seconds * 1000);
+
+        const ts = timestamp as { toDate?: () => Date; seconds?: number };
+        let date: Date;
+        if (typeof ts?.toDate === 'function') {
+            date = ts.toDate();
+        } else if (ts?.seconds) {
+            date = new Date(ts.seconds * 1000);
         } else {
-            date = new Date(timestamp);
+            date = new Date(timestamp as string | number | Date);
         }
         
         return date.toLocaleDateString('pt-BR', {
@@ -27,17 +37,17 @@ const OrderCard = ({ order, isAdmin = false }) => {
         });
     };
 
-    const formatCurrency = (value) => {
+    const formatCurrency = (value: number): string => {
         return `R$ ${value.toFixed(2).replace('.', ',')}`;
     };
 
-    const getPaymentMethodLabel = (method) => {
-        const labels = {
+    const getPaymentMethodLabel = (method?: string): string | undefined => {
+        const labels: Record<string, string> = {
             pix: 'PIX',
             boleto: 'Boleto',
             credit_card: 'Cartão de Crédito'
         };
-        return labels[method] || method;
+        return (method ? labels[method] : undefined) || method;
     };
 
     const handleOpen = () => {
@@ -97,7 +107,7 @@ const OrderCard = ({ order, isAdmin = false }) => {
                                 <div>
                                     <p className="text-xs text-text-secondary mb-1">Total</p>
                                     <p className="text-xl font-bold text-primary">
-                                        {formatCurrency(order.finalTotal)}
+                                        {formatCurrency(order.finalTotal as number)}
                                     </p>
                                 </div>
                                 <div className="text-sm text-text-secondary">

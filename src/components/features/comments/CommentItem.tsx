@@ -3,23 +3,37 @@ import { Edit2, Trash2, User } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatRelativeTime } from '../../../lib/dateUtils';
 import CommentForm from './CommentForm';
+import { errorMessage } from '../../../lib/errors';
+import type { Comment } from '../../../types';
 
-const CommentItem = ({ comment, currentUserId, onEdit, onDelete }) => {
+export interface CommentItemProps {
+    comment: Comment;
+    currentUserId?: string | null;
+    onEdit: (commentId: string, newContent: string) => void | Promise<void>;
+    onDelete: (commentId: string) => void | Promise<void>;
+}
+
+/** Shape de data que este componente le: Timestamp do Firestore ou serializado. */
+type CommentTimestamp = { toMillis?: () => number; seconds?: number } | undefined;
+
+const CommentItem = ({ comment, currentUserId, onEdit, onDelete }: CommentItemProps) => {
     const [isEditing, setIsEditing] = useState(false);
-    const [editError, setEditError] = useState(null);
+    const [editError, setEditError] = useState<string | null>(null);
     const isOwner = currentUserId && comment.userId === currentUserId;
-    const isEdited = comment.updatedAt && 
-                     comment.createdAt && 
-                     (comment.updatedAt.toMillis ? comment.updatedAt.toMillis() : comment.updatedAt.seconds * 1000) > 
-                     (comment.createdAt.toMillis ? comment.createdAt.toMillis() : comment.createdAt.seconds * 1000) + 1000;
+    const updatedAt = comment.updatedAt as CommentTimestamp;
+    const createdAt = comment.createdAt as CommentTimestamp;
+    const isEdited = updatedAt &&
+                     createdAt &&
+                     (updatedAt.toMillis ? updatedAt.toMillis() : (updatedAt.seconds as number) * 1000) >
+                     (createdAt.toMillis ? createdAt.toMillis() : (createdAt.seconds as number) * 1000) + 1000;
 
-    const handleEdit = async (newContent) => {
+    const handleEdit = async (newContent: string) => {
         try {
             setEditError(null);
             await onEdit(comment.id, newContent);
             setIsEditing(false);
         } catch (error) {
-            setEditError(error.message || 'Erro ao editar comentário');
+            setEditError(errorMessage(error) || 'Erro ao editar comentário');
             throw error;
         }
     };
@@ -96,8 +110,9 @@ const CommentItem = ({ comment, currentUserId, onEdit, onDelete }) => {
                             loading="lazy"
                             decoding="async"
                             onError={(e) => {
-                                e.target.style.display = 'none';
-                                e.target.nextSibling.style.display = 'flex';
+                                const img = e.currentTarget;
+                                img.style.display = 'none';
+                                (img.nextSibling as HTMLElement | null)!.style.display = 'flex';
                             }}
                         />
                     ) : null}

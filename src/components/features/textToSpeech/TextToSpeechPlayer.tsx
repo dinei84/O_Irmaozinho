@@ -4,7 +4,13 @@ import { Play, Pause, Square, Volume2, ChevronDown, ChevronUp } from 'lucide-rea
 import { useTextToSpeech } from '../../../hooks/useTextToSpeech';
 import { stripHtml } from '../../../lib/sanitize';
 
-const TextToSpeechPlayer = ({ text, title, className = '' }) => {
+export interface TextToSpeechPlayerProps {
+    text?: string;
+    title?: string;
+    className?: string;
+}
+
+const TextToSpeechPlayer = ({ text, title, className = '' }: TextToSpeechPlayerProps) => {
     const {
         isSupported,
         isPlaying,

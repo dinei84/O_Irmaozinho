@@ -6,18 +6,24 @@ import { getComments, getCommentsCount, createComment, updateComment, deleteComm
 import CommentForm from './CommentForm';
 import CommentItem from './CommentItem';
 import { motion, AnimatePresence } from 'framer-motion';
+import type { Comment } from '../../../types';
 
-const CommentsSection = ({ articleId, className = '' }) => {
+export interface CommentsSectionProps {
+    articleId?: string;
+    className?: string;
+}
+
+const CommentsSection = ({ articleId, className = '' }: CommentsSectionProps) => {
     const { currentUser } = useAuth();
-    const [comments, setComments] = useState([]);
+    const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [totalCount, setTotalCount] = useState(0);
     const [hasMore, setHasMore] = useState(false);
-    const [lastComment, setLastComment] = useState(null);
+    const [lastComment, setLastComment] = useState<Comment | null>(null);
     const [error, setError] = useState('');
-    const commentsEndRef = useRef(null);
+    const commentsEndRef = useRef<HTMLDivElement | null>(null);
     const PAGE_SIZE = 10;
 
     useEffect(() => {
@@ -61,7 +67,10 @@ const CommentsSection = ({ articleId, className = '' }) => {
 
         try {
             setLoadingMore(true);
-            const result = await getComments(articleId, PAGE_SIZE, lastComment);
+            // Sem guarda de `articleId`, como antes: `loadMoreComments` e
+            // `handleSubmitComment` nunca a tiveram, e o proprio service valida e
+            // lanca 'articleId é obrigatório'. O cast preserva isso.
+            const result = await getComments(articleId as string, PAGE_SIZE, lastComment);
             setComments(prev => [...prev, ...result.comments]);
             setHasMore(result.hasMore);
             setLastComment(result.lastComment);
@@ -73,7 +82,7 @@ const CommentsSection = ({ articleId, className = '' }) => {
         }
     }
 
-    async function handleSubmitComment(content) {
+    async function handleSubmitComment(content: string) {
         if (!currentUser) {
             throw new Error('Você precisa estar logado para comentar');
         }
@@ -89,14 +98,17 @@ const CommentsSection = ({ articleId, className = '' }) => {
                 avatar: currentUser.photoURL || ''
             };
 
-            const newComment = await createComment(articleId, currentUser.uid, userData, content);
+            const newComment = await createComment(articleId as string, currentUser.uid, userData, content);
 
-            const optimisticComment = {
+            // `createdAt`/`updatedAt` otimistas imitam um Timestamp do Firestore
+            // (o componente filho chama `toMillis`/`toDate`) ate a releitura de
+            // 500ms substituir o item pelo documento real. Mesmo objeto de antes.
+            const optimisticComment: Comment = {
                 ...newComment,
                 createdAt: { toMillis: () => Date.now(), toDate: () => new Date() },
                 updatedAt: { toMillis: () => Date.now(), toDate: () => new Date() },
                 isOptimistic: true
-            };
+            } as Comment;
 
             setComments(prev => [optimisticComment, ...prev]);
             setTotalCount(prev => prev + 1);
@@ -113,7 +125,7 @@ const CommentsSection = ({ articleId, className = '' }) => {
         }
     }
 
-    async function handleEditComment(commentId, newContent) {
+    async function handleEditComment(commentId: string, newContent: string) {
         if (!currentUser) {
             throw new Error('Você precisa estar logado para editar comentários');
         }
@@ -127,11 +139,11 @@ const CommentsSection = ({ articleId, className = '' }) => {
                         ? { 
                             ...comment, 
                             content: newContent.trim(), 
-                            updatedAt: { 
+                            updatedAt: {
                                 toMillis: () => now.getTime(),
                                 toDate: () => now,
                                 seconds: Math.floor(now.getTime() / 1000)
-                            } 
+                            } as Comment['updatedAt'] 
                         }
                         : comment
                 )
@@ -145,7 +157,7 @@ const CommentsSection = ({ articleId, className = '' }) => {
         }
     }
 
-    async function handleDeleteComment(commentId) {
+    async function handleDeleteComment(commentId: string) {
         if (!currentUser) {
             throw new Error('Você precisa estar logado');
         }

@@ -2,12 +2,25 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Send, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { validateComment } from '../../../lib/validators';
+import { errorMessage } from '../../../lib/errors';
 
-const CommentForm = ({ onSubmit, onCancel, initialText = '', submitLabel = 'Comentar' }) => {
+export interface CommentFormProps {
+    onSubmit: (content: string) => void | Promise<void>;
+    onCancel?: (() => void) | undefined;
+    initialText?: string;
+    submitLabel?: string;
+}
+
+const CommentForm = ({
+    onSubmit,
+    onCancel,
+    initialText = '',
+    submitLabel = 'Comentar'
+}: CommentFormProps) => {
     const [content, setContent] = useState(initialText);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const textareaRef = useRef(null);
+    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
     useEffect(() => {
         if (textareaRef.current) {
@@ -22,12 +35,12 @@ const CommentForm = ({ onSubmit, onCancel, initialText = '', submitLabel = 'Come
         }
     }, [initialText]);
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: { preventDefault: () => void }) => {
         e.preventDefault();
 
         const validation = validateComment(content);
         if (!validation.valid) {
-            setError(validation.errors[0]);
+            setError(validation.errors[0] ?? '');
             return;
         }
 
@@ -39,13 +52,13 @@ const CommentForm = ({ onSubmit, onCancel, initialText = '', submitLabel = 'Come
             setContent('');
             setError('');
         } catch (err) {
-            setError(err.message || 'Erro ao enviar comentário. Tente novamente.');
+            setError(errorMessage(err) || 'Erro ao enviar comentário. Tente novamente.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             handleSubmit(e);
