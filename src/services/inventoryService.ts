@@ -1,15 +1,77 @@
-import { db } from '../config/firebase';
+// ATENCAO (OS_REFACTOR_002): o import era `'../config/firebase'`, um caminho que
+// NUNCA existiu neste repositorio (nao ha `src/config/`), e nenhum modulo do SPA
+// importa este arquivo — ele e codigo morto desde o commit que o criou
+// (`ee2858a`, 2026-01-30). Sem corrigir o caminho, este arquivo nao compila e o
+// DoD 4 (typecheck limpo) nao fecha. O caminho foi apontado para
+// `'../lib/firebase'`, que e o unico modulo de Firebase que existe e o que todos
+// os outros services usam. Nenhum comportamento alcancavel muda, porque nada
+// importa este modulo. Registrado como divida no relatorio da OS — candidato a
+// remocao, que e decisao de escopo e nao cabe nesta OS.
+import { db } from '../lib/firebase';
 import { doc, getDoc, updateDoc, increment, runTransaction } from 'firebase/firestore';
+import { errorMessage } from '../lib/errors';
+import type { Product } from '../types';
+
+/** Item de pedido como este modulo o le: so productId, quantity e o nome. */
+export interface StockItem {
+    productId: string;
+    quantity: number;
+    name?: string;
+}
+
+/** Entrada de erro acumulada pelos tres metodos. Campos variam por caso. */
+export interface StockError {
+    productId?: string;
+    productName?: string;
+    requested?: number;
+    available?: number;
+    error?: string;
+}
+
+export interface ReduceStockResult {
+    success: boolean;
+    updated: Array<{
+        productId: string;
+        productName?: string;
+        reduced: number;
+        previousStock: number;
+        newStock: number;
+    }>;
+    errors: StockError[];
+}
+
+export interface RestoreStockResult {
+    success: boolean;
+    restored: Array<{
+        productId: string;
+        productName?: string;
+        restored: number;
+        previousStock: number;
+        newStock: number;
+    }>;
+    errors: StockError[];
+}
+
+export interface StockAvailability {
+    available: boolean;
+    items: Array<{
+        productId: string;
+        productName?: string;
+        requested?: number;
+        available: boolean;
+        currentStock?: number;
+        reason?: string;
+    }>;
+}
 
 /**
  * Reduz o estoque de produtos após aprovação de pagamento
  * Usa transação para garantir atomicidade
  * 
- * @param {Array} items - Array de itens do pedido [{productId, quantity}]
- * @returns {Promise<{success: boolean, updated: Array, errors: Array}>}
+ * @param items - Array de itens do pedido [{productId, quantity}]
  */
-export async function reduceStock(items) {
-    const results = {
+export async function reduceStock(items: StockItem[]): Promise<ReduceStockResult> {
+    const results: ReduceStockResult = {
         success: true,
         updated: [],
         errors: []
@@ -23,9 +85,9 @@ export async function reduceStock(items) {
             );
 
             for (let i = 0; i < items.length; i++) {
-                const item = items[i];
-                const productDoc = productDocs[i];
-                const productRef = productRefs[i];
+                const item = items[i]!;
+                const productDoc = productDocs[i]!;
+                const productRef = productRefs[i]!;
 
                 if (!productDoc.exists()) {
                     results.errors.push({
@@ -35,7 +97,7 @@ export async function reduceStock(items) {
                     continue;
                 }
 
-                const product = productDoc.data();
+                const product = productDoc.data() as Omit<Product, 'id'>;
                 const currentStock = product.stock || 0;
 
                 if (currentStock < item.quantity) {
@@ -79,11 +141,10 @@ export async function reduceStock(items) {
 /**
  * Restaura o estoque de produtos (ex: cancelamento de pedido)
  * 
- * @param {Array} items - Array de itens do pedido [{productId, quantity}]
- * @returns {Promise<{success: boolean, restored: Array, errors: Array}>}
+ * @param items - Array de itens do pedido [{productId, quantity}]
  */
-export async function restoreStock(items) {
-    const results = {
+export async function restoreStock(items: StockItem[]): Promise<RestoreStockResult> {
+    const results: RestoreStockResult = {
         success: true,
         restored: [],
         errors: []
@@ -97,9 +158,9 @@ export async function restoreStock(items) {
             );
 
             for (let i = 0; i < items.length; i++) {
-                const item = items[i];
-                const productDoc = productDocs[i];
-                const productRef = productRefs[i];
+                const item = items[i]!;
+                const productDoc = productDocs[i]!;
+                const productRef = productRefs[i]!;
 
                 if (!productDoc.exists()) {
                     results.errors.push({
@@ -109,7 +170,7 @@ export async function restoreStock(items) {
                     continue;
                 }
 
-                const product = productDoc.data();
+                const product = productDoc.data() as Omit<Product, 'id'>;
                 const currentStock = product.stock || 0;
 
                 transaction.update(productRef, {
@@ -132,7 +193,7 @@ export async function restoreStock(items) {
         console.error('Erro ao restaurar estoque:', error);
         results.success = false;
         results.errors.push({
-            error: error.message
+            error: errorMessage(error)
         });
         return results;
     }
@@ -141,11 +202,10 @@ export async function restoreStock(items) {
 /**
  * Verifica disponibilidade de estoque para um pedido
  * 
- * @param {Array} items - Array de itens [{productId, quantity}]
- * @returns {Promise<{available: boolean, items: Array}>}
+ * @param items - Array de itens [{productId, quantity}]
  */
-export async function checkStockAvailability(items) {
-    const results = {
+export async function checkStockAvailability(items: StockItem[]): Promise<StockAvailability> {
+    const results: StockAvailability = {
         available: true,
         items: []
     };
@@ -165,7 +225,7 @@ export async function checkStockAvailability(items) {
                 continue;
             }
 
-            const product = productDoc.data();
+            const product = productDoc.data() as Omit<Product, 'id'>;
             const currentStock = product.stock || 0;
             const isAvailable = currentStock >= item.quantity;
 

@@ -17,9 +17,20 @@ export const AUDIT_ACTIONS = {
     COMMENT_CREATED: 'comment_created',
     COMMENT_UPDATED: 'comment_updated',
     COMMENT_DELETED: 'comment_deleted'
-};
+} as const;
 
-export async function logArticleAction(action, userId, targetId, metadata = {}) {
+/** Valores possiveis de `AUDIT_ACTIONS`. */
+export type AuditAction = typeof AUDIT_ACTIONS[keyof typeof AUDIT_ACTIONS];
+
+/** Metadado livre anexado ao log. O shape varia por chamador. */
+export type AuditMetadata = Record<string, unknown>;
+
+export async function logArticleAction(
+    action: AuditAction | string,
+    userId: string,
+    targetId: string,
+    metadata: AuditMetadata = {}
+): Promise<void> {
     try {
         await addDoc(collection(db, 'audit_logs'), {
             action,
@@ -36,7 +47,12 @@ export async function logArticleAction(action, userId, targetId, metadata = {}) 
     }
 }
 
-export async function logProductAction(action, userId, targetId, metadata = {}) {
+export async function logProductAction(
+    action: AuditAction | string,
+    userId: string,
+    targetId: string,
+    metadata: AuditMetadata = {}
+): Promise<void> {
     try {
         await addDoc(collection(db, 'audit_logs'), {
             action,
@@ -53,7 +69,12 @@ export async function logProductAction(action, userId, targetId, metadata = {}) 
     }
 }
 
-export async function logSupplierAction(action, userId, targetId, metadata = {}) {
+export async function logSupplierAction(
+    action: AuditAction | string,
+    userId: string,
+    targetId: string,
+    metadata: AuditMetadata = {}
+): Promise<void> {
     try {
         await addDoc(collection(db, 'audit_logs'), {
             action,

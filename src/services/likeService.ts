@@ -8,8 +8,22 @@ import {
     serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import type { Article, FirestoreDoc } from '../types';
 
-export async function toggleLike(contentId, userId) {
+/** Resultado de `toggleLike`: o que foi feito e o id do like. */
+export interface ToggleLikeResult {
+    action: 'liked' | 'unliked';
+    likeId: string;
+}
+
+/** Documento da colecao `likes` como o SPA o le. */
+export interface Like extends FirestoreDoc {
+    contentId?: string;
+    userId?: string;
+    createdAt?: unknown;
+}
+
+export async function toggleLike(contentId: string, userId: string): Promise<ToggleLikeResult> {
     if (!contentId || !userId) {
         throw new Error('contentId e userId são obrigatórios');
     }
@@ -19,7 +33,7 @@ export async function toggleLike(contentId, userId) {
     const contentRef = doc(db, 'content', contentId);
 
     try {
-        const result = await runTransaction(db, async (transaction) => {
+        const result = await runTransaction<ToggleLikeResult>(db, async (transaction) => {
             const likeDoc = await transaction.get(likeRef);
             const contentDoc = await transaction.get(contentRef);
 
@@ -55,7 +69,7 @@ export async function toggleLike(contentId, userId) {
     }
 }
 
-export async function hasUserLiked(contentId, userId) {
+export async function hasUserLiked(contentId: string, userId: string): Promise<boolean> {
     if (!contentId || !userId) {
         return false;
     }
@@ -71,7 +85,7 @@ export async function hasUserLiked(contentId, userId) {
     }
 }
 
-export async function getLikesCount(contentId) {
+export async function getLikesCount(contentId: string): Promise<number> {
     if (!contentId) {
         return 0;
     }
@@ -84,14 +98,14 @@ export async function getLikesCount(contentId) {
             return 0;
         }
 
-        return contentDoc.data().likesCount || 0;
+        return (contentDoc.data() as Omit<Article, 'id'>).likesCount || 0;
     } catch (error) {
         console.error('Erro ao buscar contagem de curtidas:', error);
         return 0;
     }
 }
 
-export async function getUserLikes(userId, limit = 50) {
+export async function getUserLikes(userId: string, limit = 50): Promise<Like[]> {
     if (!userId) {
         return [];
     }
@@ -116,7 +130,10 @@ export async function getUserLikes(userId, limit = 50) {
     }
 }
 
-export async function getMostLikedContent(category = null, limit = 10) {
+export async function getMostLikedContent(
+    category: string | null = null,
+    limit = 10
+): Promise<Article[]> {
     try {
         const { collection, query, where, getDocs, orderBy, limit: limitQuery } = await import('firebase/firestore');
         

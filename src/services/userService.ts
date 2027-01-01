@@ -1,7 +1,13 @@
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
-export async function createUserProfile(userId, userData) {
+/**
+ * Campos de perfil gravados em `users`. Frouxo de proposito: o shape vem do
+ * formulario de cadastro e do provedor de auth, nao de um schema.
+ */
+export type UserProfileData = Record<string, unknown>;
+
+export async function createUserProfile(userId: string, userData: UserProfileData): Promise<void> {
     try {
         const userRef = doc(db, 'users', userId);
 
@@ -18,7 +24,7 @@ export async function createUserProfile(userId, userData) {
     }
 }
 
-export async function updateLastLogin(userId) {
+export async function updateLastLogin(userId: string): Promise<void> {
     try {
         const userRef = doc(db, 'users', userId);
         await setDoc(userRef, {
@@ -30,7 +36,7 @@ export async function updateLastLogin(userId) {
     }
 }
 
-export async function updateUserProfile(userId, updates) {
+export async function updateUserProfile(userId: string, updates: UserProfileData): Promise<void> {
     try {
         const userRef = doc(db, 'users', userId);
         await updateDoc(userRef, {

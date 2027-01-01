@@ -11,10 +11,78 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../lib/firebase';
+import { errorCode, errorMessage } from '../lib/errors';
+import type { Order } from '../types';
+
+/*
+ * CODIGO DA LOJA — conversao MECANICA, sem refinamento (OS_REFACTOR_002, item 4
+ * do escopo). A Fase 4 reescreve este modulo inteiro, entao os tipos abaixo
+ * existem para compilar em `strict` e passar nos testes, nao para modelar o
+ * dominio de pedido. Nao estender, nao "melhorar".
+ */
+
+/** O que o cliente manda para a Cloud Function `createOrder`. */
+export interface CreateOrderInput {
+    items: Array<{ productId: string; quantity: number }>;
+    customer: Record<string, unknown>;
+    shippingAddress: Record<string, unknown>;
+    paymentMethod?: string;
+}
+
+/** O que a Cloud Function `createOrder` devolve. */
+export interface CreateOrderResult {
+    orderId: string;
+    finalTotal: number;
+}
+
+/** Entrada do historico de status gravada em `statusHistory`. */
+export interface StatusHistoryEntry {
+    status: string;
+    timestamp: Date;
+    changedBy: string;
+    reason?: string;
+}
+
+/** Dados de pagamento aplicados por `updateOrderPayment`. */
+export interface OrderPaymentData {
+    status?: string;
+    gatewayTransactionId?: string | null;
+    gatewayPaymentId?: string | null;
+    pix?: unknown;
+    boleto?: unknown;
+    card?: unknown;
+}
+
+/** Filtros aceitos por `getAllOrders`. */
+export interface OrderFilters {
+    status?: string;
+    paymentMethod?: string;
+}
+
+/** Campos que `adminUpdateOrder` aceita alterar. */
+export interface AdminOrderPatch {
+    orderStatus?: string;
+    tracking?: string | null;
+    internalNotes?: string | null;
+}
+
+/** Agregado devolvido por `getOrderStats`. */
+export interface OrderStats {
+    total: number;
+    pending: number;
+    paid: number;
+    processing: number;
+    shipped: number;
+    delivered: number;
+    cancelled: number;
+    totalRevenue: number;
+    paidRevenue: number;
+    [status: string]: number;
+}
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
 
-function normalizeOrderStatus(status) {
+function normalizeOrderStatus(status: unknown): string {
     const s = String(status || '').trim();
     if (!ORDER_STATUSES.includes(s)) {
         throw new Error(`Status inválido: "${status}". Use: ${ORDER_STATUSES.join(', ')}`);
@@ -22,8 +90,13 @@ function normalizeOrderStatus(status) {
     return s;
 }
 
-function addStatusHistoryEntry(order, entry) {
-    const current = Array.isArray(order?.statusHistory) ? order.statusHistory : [];
+function addStatusHistoryEntry(
+    order: Record<string, unknown> | undefined,
+    entry: { status: string; changedBy?: string; reason?: string }
+): StatusHistoryEntry[] {
+    const current: StatusHistoryEntry[] = Array.isArray(order?.statusHistory)
+        ? (order.statusHistory as StatusHistoryEntry[])
+        : [];
     return [
         ...current,
         {
@@ -43,14 +116,9 @@ function addStatusHistoryEntry(order, entry) {
  * pela Cloud Function `createOrder` a partir dos preços gravados em `products`
  * — nunca enviados pelo cliente. Fecha a V-02 (price tampering via carrinho).
  *
- * @param {Object} orderData - Dados do pedido
- * @param {Array} orderData.items - Itens do pedido [{ productId, quantity }]
- * @param {Object} orderData.customer - Dados do cliente
- * @param {Object} orderData.shippingAddress - Endereço de entrega
- * @param {string} orderData.paymentMethod - 'pix' | 'boleto' | 'credit_card'
- * @returns {Promise<{ orderId: string, finalTotal: number }>}
+ * @param orderData - Dados do pedido
  */
-export async function createOrder(orderData) {
+export async function createOrder(orderData: CreateOrderInput): Promise<CreateOrderResult> {
     try {
         if (!orderData.items || orderData.items.length === 0) {
             throw new Error('Pedido deve conter pelo menos um item');
@@ -75,27 +143,29 @@ export async function createOrder(orderData) {
             paymentMethod: orderData.paymentMethod
         });
 
+        const data = result.data as Partial<CreateOrderResult>;
         return {
-            orderId: result.data.orderId,
-            finalTotal: result.data.finalTotal
+            orderId: data.orderId as string,
+            finalTotal: data.finalTotal as number
         };
     } catch (error) {
         console.error('Erro ao criar pedido:', error);
 
-        if (error.code === 'functions/unauthenticated') {
+        if (errorCode(error) === 'functions/unauthenticated') {
             throw new Error('Você precisa estar logado para finalizar a compra');
         }
-        if (error.code === 'functions/not-found') {
-            throw new Error(error.message || 'Produto não encontrado');
+        if (errorCode(error) === 'functions/not-found') {
+            throw new Error(errorMessage(error) || 'Produto não encontrado');
         }
-        if (error.code === 'functions/invalid-argument') {
-            throw new Error(error.message || 'Dados inválidos');
+        if (errorCode(error) === 'functions/invalid-argument') {
+            throw new Error(errorMessage(error) || 'Dados inválidos');
         }
-        if (error.code === 'functions/failed-precondition') {
-            throw new Error(error.message || 'Não foi possível criar o pedido');
+        if (errorCode(error) === 'functions/failed-precondition') {
+            throw new Error(errorMessage(error) || 'Não foi possível criar o pedido');
         }
-        if (error.message) {
-            throw new Error(error.message);
+        const message = errorMessage(error);
+        if (message) {
+            throw new Error(message);
         }
         throw error;
     }
@@ -104,10 +174,9 @@ export async function createOrder(orderData) {
 /**
  * Busca um pedido específico por ID
  * 
- * @param {string} orderId - ID do pedido
- * @returns {Promise<Object|null>} Dados do pedido ou null se não encontrado
+ * @param orderId - ID do pedido
  */
-export async function getOrder(orderId) {
+export async function getOrder(orderId: string): Promise<Order | null> {
     try {
         const orderRef = doc(db, 'orders', orderId);
         const orderSnap = await getDoc(orderRef);
@@ -129,10 +198,9 @@ export async function getOrder(orderId) {
 /**
  * Busca todos os pedidos de um usuário
  * 
- * @param {string} userId - ID do usuário
- * @returns {Promise<Array>} Lista de pedidos
+ * @param userId - ID do usuário
  */
-export async function getUserOrders(userId) {
+export async function getUserOrders(userId: string): Promise<Order[]> {
     try {
         const ordersRef = collection(db, 'orders');
         const q = query(
@@ -158,12 +226,15 @@ export async function getUserOrders(userId) {
  * IMPORTANTE: Esta função deve ser usada apenas com validação adequada.
  * A atualização de status após pagamento deve ser feita via Cloud Functions.
  * 
- * @param {string} orderId - ID do pedido
- * @param {string} newStatus - Novo status
- * @param {string} changedBy - ID do usuário/sistema que fez a mudança
- * @returns {Promise<void>}
+ * @param orderId - ID do pedido
+ * @param newStatus - Novo status
+ * @param changedBy - ID do usuário/sistema que fez a mudança
  */
-export async function updateOrderStatus(orderId, newStatus, changedBy = 'system') {
+export async function updateOrderStatus(
+    orderId: string,
+    newStatus: string,
+    changedBy = 'system'
+): Promise<void> {
     try {
         const orderRef = doc(db, 'orders', orderId);
         const orderSnap = await getDoc(orderRef);
@@ -172,8 +243,8 @@ export async function updateOrderStatus(orderId, newStatus, changedBy = 'system'
             throw new Error('Pedido não encontrado');
         }
 
-        const currentData = orderSnap.data();
-        const statusHistory = currentData.statusHistory || [];
+        const currentData = orderSnap.data() as Omit<Order, 'id'>;
+        const statusHistory = (currentData.statusHistory as StatusHistoryEntry[] | undefined) || [];
 
         // Criar novo histórico - usar new Date() pois serverTimestamp() não funciona dentro de arrays
         const newHistory = [
@@ -202,11 +273,13 @@ export async function updateOrderStatus(orderId, newStatus, changedBy = 'system'
  * IMPORTANTE: Esta função deve ser usada apenas com validação adequada.
  * A atualização de pagamento deve ser feita via Cloud Functions após webhook.
  * 
- * @param {string} orderId - ID do pedido
- * @param {Object} paymentData - Dados do pagamento
- * @returns {Promise<void>}
+ * @param orderId - ID do pedido
+ * @param paymentData - Dados do pagamento
  */
-export async function updateOrderPayment(orderId, paymentData) {
+export async function updateOrderPayment(
+    orderId: string,
+    paymentData: OrderPaymentData
+): Promise<void> {
     try {
         const orderRef = doc(db, 'orders', orderId);
 
@@ -226,8 +299,8 @@ export async function updateOrderPayment(orderId, paymentData) {
         // Adicionar ao histórico se status mudou
         if (paymentData.status === 'approved') {
             const orderSnap = await getDoc(orderRef);
-            const currentData = orderSnap.data();
-            const statusHistory = currentData.statusHistory || [];
+            const currentData = orderSnap.data() as Omit<Order, 'id'> | undefined;
+            const statusHistory = (currentData?.statusHistory as StatusHistoryEntry[] | undefined) || [];
 
             // Criar novo histórico - usar new Date() pois serverTimestamp() não funciona dentro de arrays
             const newHistory = [
@@ -250,7 +323,7 @@ export async function updateOrderPayment(orderId, paymentData) {
     }
 }
 
-export async function getAllOrders(filters = {}) {
+export async function getAllOrders(filters: OrderFilters = {}): Promise<Order[]> {
     try {
         const ordersRef = collection(db, 'orders');
         let q = query(ordersRef, orderBy('createdAt', 'desc'));
@@ -274,12 +347,12 @@ export async function getAllOrders(filters = {}) {
     }
 }
 
-export async function getOrderStats() {
+export async function getOrderStats(): Promise<OrderStats> {
     try {
         const ordersRef = collection(db, 'orders');
         const allOrders = await getDocs(ordersRef);
 
-        const stats = {
+        const stats: OrderStats = {
             total: allOrders.size,
             pending: 0,
             paid: 0,
@@ -292,8 +365,12 @@ export async function getOrderStats() {
         };
 
         allOrders.forEach(doc => {
-            const order = doc.data();
-            stats[order.orderStatus] = (stats[order.orderStatus] || 0) + 1;
+            const order = doc.data() as Omit<Order, 'id'> & {
+                orderStatus?: string;
+                finalTotal?: number;
+            };
+            const orderStatus = String(order.orderStatus);
+            stats[orderStatus] = (stats[orderStatus] || 0) + 1;
             stats.totalRevenue += order.finalTotal || 0;
             if (order.orderStatus === 'paid' || order.orderStatus === 'processing' ||
                 order.orderStatus === 'shipped' || order.orderStatus === 'delivered') {
@@ -308,7 +385,7 @@ export async function getOrderStats() {
     }
 }
 
-export async function cancelOrder(orderId, userId) {
+export async function cancelOrder(orderId: string, userId: string): Promise<{ success: true }> {
     try {
         const orderRef = doc(db, 'orders', orderId);
         const orderSnap = await getDoc(orderRef);
@@ -317,7 +394,7 @@ export async function cancelOrder(orderId, userId) {
             throw new Error('Pedido não encontrado');
         }
 
-        const order = orderSnap.data();
+        const order = orderSnap.data() as Omit<Order, 'id'> & { orderStatus?: string };
 
         if (order.userId !== userId) {
             throw new Error('Você não tem permissão para cancelar este pedido');
@@ -327,7 +404,7 @@ export async function cancelOrder(orderId, userId) {
             throw new Error('Apenas pedidos pendentes podem ser cancelados');
         }
 
-        const statusHistory = order.statusHistory || [];
+        const statusHistory = (order.statusHistory as StatusHistoryEntry[] | undefined) || [];
         const newHistory = [
             ...statusHistory,
             {
@@ -356,7 +433,11 @@ export async function cancelOrder(orderId, userId) {
  * Atualização administrativa do pedido (apenas admin)
  * Permite alterar orderStatus, tracking e internalNotes.
  */
-export async function adminUpdateOrder(orderId, patch, adminId = 'system') {
+export async function adminUpdateOrder(
+    orderId: string,
+    patch: AdminOrderPatch | null | undefined,
+    adminId = 'system'
+): Promise<{ success: true }> {
     try {
         if (!orderId) throw new Error('orderId é obrigatório');
         const orderRef = doc(db, 'orders', orderId);
@@ -366,8 +447,8 @@ export async function adminUpdateOrder(orderId, patch, adminId = 'system') {
             throw new Error('Pedido não encontrado');
         }
 
-        const order = orderSnap.data();
-        const updates = { updatedAt: serverTimestamp() };
+        const order = orderSnap.data() as Omit<Order, 'id'> & { orderStatus?: string };
+        const updates: Record<string, unknown> = { updatedAt: serverTimestamp() };
 
         if (patch?.orderStatus !== undefined) {
             const newStatus = normalizeOrderStatus(patch.orderStatus);
@@ -375,7 +456,7 @@ export async function adminUpdateOrder(orderId, patch, adminId = 'system') {
 
             // Registrar no histórico apenas se mudou de fato
             if (newStatus !== order.orderStatus) {
-                updates.statusHistory = addStatusHistoryEntry(order, {
+                updates.statusHistory = addStatusHistoryEntry(order as Record<string, unknown>, {
                     status: newStatus,
                     changedBy: adminId,
                     reason: 'Atualizado pelo admin'
