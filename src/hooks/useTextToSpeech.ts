@@ -8,10 +8,10 @@ export function useTextToSpeech() {
     const [isPlaying, setIsPlaying] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
     const [isSupported, setIsSupported] = useState(false);
-    const [availableVoices, setAvailableVoices] = useState([]);
-    const [selectedVoice, setSelectedVoice] = useState(null);
+    const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+    const [selectedVoice, setSelectedVoice] = useState<SpeechSynthesisVoice | null>(null);
     const [rate, setRate] = useState(1.0);
-    const utteranceRef = useRef(null);
+    const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
     const [currentWordIndex, setCurrentWordIndex] = useState(-1);
 
     useEffect(() => {
@@ -42,14 +42,14 @@ export function useTextToSpeech() {
             // Define voz padrão apenas se ainda não houver uma selecionada
             setSelectedVoice(prevVoice => {
                 if (!prevVoice && voicesToShow.length > 0) {
-                    return voicesToShow[0];
+                    return voicesToShow[0] ?? null;
                 }
                 return prevVoice;
             });
         }
     }, []);
 
-    const speak = useCallback((text) => {
+    const speak = useCallback((text: string) => {
         if (!isSupported || !text) return;
 
         // Cancela qualquer síntese em andamento
@@ -76,7 +76,7 @@ export function useTextToSpeech() {
             utteranceRef.current = null;
         };
 
-        utterance.onerror = (event) => {
+        utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
             console.error('Erro na síntese de voz:', event);
             setIsPlaying(false);
             setIsPaused(false);
@@ -108,7 +108,7 @@ export function useTextToSpeech() {
         utteranceRef.current = null;
     }, []);
 
-    const updateRate = useCallback((newRate) => {
+    const updateRate = useCallback((newRate: number) => {
         setRate(newRate);
         
         if (isPlaying && utteranceRef.current) {
@@ -116,7 +116,7 @@ export function useTextToSpeech() {
         }
     }, [isPlaying]);
 
-    const updateVoice = useCallback((voice) => {
+    const updateVoice = useCallback((voice: SpeechSynthesisVoice | null) => {
         setSelectedVoice(voice);
         
         if (isPlaying && utteranceRef.current) {
