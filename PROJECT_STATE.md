@@ -1,7 +1,7 @@
 # PROJECT_STATE — O Irmãozinho
 
-**Versão:** 2.2 (refatoração de backend — TS + Postgres; Fase 1 **aprovada e mergeada**)
-**Data:** 2026-12-31
+**Versão:** 2.3 (refatoração de backend — TS + Postgres; Fase 1 **aprovada, mergeada e com CI verde**)
+**Data:** 2027-01-01
 **Mantenedor:** CEO/CTO (Claude LLM)
 
 ---
@@ -33,10 +33,20 @@ para a revisão, migration aplicada do zero em banco vazio, SPA 343/343, `typech
 relatório, e o middleware de autorização lido linha a linha. **Não foram reverificados:**
 o `docker build`/`docker run` (aceitos pela palavra do relatório) e a CI, que não tem run.
 
-**19 dos 20 itens do DoD cumpridos.** O item não cumprido é **CI verde**: `release` não tem
-remoto e a OS proíbe `push`, então o workflow foi escrito e validado mas **nunca executou**.
-Toda a prova da OS é **local** — não há Cloud Run nem Supabase provisionado, e nenhum
-consumidor da API existe ainda (o SPA segue no Firestore).
+**Os 20 itens do DoD estão cumpridos.** O último — **CI verde** — fechou em 2027-01-01,
+depois que `release` foi empurrada para o remoto: **API CI verde** (95/95 contra Postgres
+16 em service container, imagem Docker buildando e respondendo em `/api/health`, e o guard
+de chave do Supabase) e **CI do SPA verde**.
+
+**Mas o primeiro run real custou duas correções** que prova nenhuma local pegaria, ambas
+de ambiente e nenhuma de código da OS: o `npm ci` da API quebrava em 26 entradas de
+lockfile sem a flag `optional` (DT-16 — e o npm local **aceita** o lockfile que o da CI
+recusa), e o `test:rules` do SPA quebrava porque o `firebase-tools` atual exige JDK 21 e o
+workflow fixava 17. Lição para as próximas fases: **"testes passando localmente" não é
+evidência de pipeline sã** — só o run real é.
+
+Segue valendo que **não há Cloud Run nem Supabase provisionado**, e que **nenhum consumidor
+da API existe ainda** (o SPA segue no Firestore).
 
 **Modelo de branches mudou** (decisão do PO, 2026-12-31): `main` é **produção**, `release`
 é o candidato onde os testes de tela acontecem, e toda branch de OS nasce de `release`.
@@ -80,9 +90,9 @@ porque a camada que eles corrigiam está sendo substituída.
 
 1. **Promover `release` para `main`** — decisão do PO, depois dos testes de tela
    (`AGENTS.md` §9.7). Enquanto não promovida, `main` carrega o `AGENTS.md` v1.3, que
-   proíbe a refatoração, e não tem nada da Fase 1. **`release` também não existe no
-   remoto** — enquanto não for empurrada, nenhuma sessão externa de CLI Agent consegue
-   fazer checkout dela, e a CI não tem como rodar.
+   proíbe a refatoração, e não tem nada da Fase 1. `release` **já está no remoto**
+   (`origin/release`, desde 2026-12-31) e com CI verde, então sessões externas de CLI Agent
+   já conseguem fazer checkout dela.
 2. **OS de provisionamento** — Cloud Run, projeto Supabase, Secret Manager. Exige
    credencial e passo humano; não cabe na OS_REFACTOR_001. **Entrada obrigatória:** a
    investigação de D-12 no relatório da OS_REFACTOR_001 — não há conflito de região

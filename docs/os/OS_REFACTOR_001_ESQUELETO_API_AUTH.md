@@ -1,8 +1,10 @@
 # OS_REFACTOR_001 — Esqueleto da API + autenticação
 
 **Status:** ✅ **Concluída e aprovada** — mergeada em `release` (`--no-ff`, `35b8b05`)
-em 2026-12-31. 19 de 20 itens do DoD; o não cumprido é "CI verde", por `release` ainda
-não ter remoto. Relatório: `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md`.
+em 2026-12-31. **20 de 20 itens do DoD** — o último, "CI verde", fechou em 2027-01-01 com
+`release` no remoto (API CI e CI do SPA verdes), ao custo de duas correções de ambiente
+registradas em DT-16 e no `ci.yml`.
+Relatório: `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md`.
 **Branch:** criar `feature/os-refactor-001-esqueleto-api` a partir de `release` — nunca em
 `main` nem `release` (`AGENTS.md` §9.7). **Passo zero, antes de qualquer edição**, e sempre
 depois de `git pull --ff-only` em `release`.
