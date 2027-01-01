@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: './src/test/setupTests.js',
+    setupFiles: './src/test/setupTests.ts',
     // Variáveis de ambiente dummy para que `src/lib/firebase.js` possa ser
     // importado nos testes sem um `.env` real (o app valida e lança se faltar).
     // São valores fictícios (não segredos) — os testes que usam Firestore de fato
@@ -30,8 +30,8 @@ export default defineConfig({
         '**/*.config.js',
         '**/dist/**',
         '**/*.d.ts',
-        '**/*.test.{js,jsx}',
-        '**/*.spec.{js,jsx}',
+        '**/*.test.{js,jsx,ts,tsx}',
+        '**/*.spec.{js,jsx,ts,tsx}',
       ],
       thresholds: {
         lines: 70,
@@ -40,7 +40,7 @@ export default defineConfig({
         statements: 70,
       },
     },
-    include: ['src/**/*.{test,spec}.{js,jsx}'],
+    include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],
     // firestore.rules.test.js roda em config próprio (precisa do emulador): npm run test:rules
     exclude: ['**/node_modules/**', '**/dist/**', 'firestore.rules.test.js'],
     testTimeout: 10000,
