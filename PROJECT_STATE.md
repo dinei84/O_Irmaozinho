@@ -1,6 +1,6 @@
 # PROJECT_STATE — O Irmãozinho
 
-**Versão:** 2.4 (refatoração de backend — TS + Postgres; Fase 1 concluída, Fase 2 com OS emitidas)
+**Versão:** 2.5 (refatoração de backend — TS + Postgres; Fase 1 concluída, OS_REFACTOR_002 mergeada)
 **Data:** 2027-01-01
 **Mantenedor:** CEO/CTO (Claude LLM)
 
@@ -45,6 +45,36 @@ recusa), e o `test:rules` do SPA quebrava porque o `firebase-tools` atual exige 
 workflow fixava 17. Lição para as próximas fases: **"testes passando localmente" não é
 evidência de pipeline sã** — só o run real é.
 
+**A OS_REFACTOR_002 está CONCLUÍDA, aprovada pelo CTO e mergeada em `release`** (merge
+`--no-ff`, 2027-01-01). **O SPA inteiro passou para TypeScript** (D-16): 87 arquivos
+convertidos com `git mv`, `tsconfig.json` em `strict: true`, **zero `.js`/`.jsx` em `src/`**,
+sem `allowJs` no estado final, e um passo `Typecheck (SPA)` novo na CI — `vite build` não
+verifica tipos, o esbuild só transpila. Relatório:
+`docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_002.md`.
+
+A revisão reexecutou todas as provas (`AGENTS.md` §9.5) e conferiu o que mais importava numa
+conversão dessas: **nenhum caso de teste criado ou removido** (0 `it`/`test` a mais ou a
+menos) e as **8 linhas `expect(` alteradas são puramente sintáticas** (non-null assertion e
+`as unknown as`, nunca `as any`), sem mudança de asserção. Caminho financeiro conferido
+linha a linha: `item.price * item.quantity` virou `Number(item.price) * item.quantity` no
+`Checkout` e no `cartTotal` — em JS o `*` já faz `ToNumber`, logo **idêntico para todo
+valor**. `dependencies` de produção intocadas; nada tocado em `api/`, `functions/` ou
+`firestore.rules`.
+
+**O agente entregou além do pedido num ponto:** a proibição de `any` e `@ts-ignore`, que a OS
+cobrava como item de DoD verificado por `grep` uma vez, virou **regra de lint com severidade
+`error`** (`@typescript-eslint/no-explicit-any`, `ban-ts-comment`) — passa a valer
+permanentemente nas Fases 3 e 4. Em compensação, **um item do DoD não foi cumprido e foi
+declarado como tal**: a verificação manual em navegador. **Esta OS prova que compila e passa
+nos 343 testes, não que o site funciona na tela** — a validação de tela é pré-requisito da
+promoção `release` → `main`.
+
+Uma correção foi feita pelo próprio CTO sob a exceção do `AGENTS.md` §0.1 (commit `97dcbf7`):
+remover o pacote unificado `typescript-eslint`, que entrou **porque o DoD da OS o nomeou** e
+não era referenciado por nada — ele só expõe API de flat config (ESLint 9) e o projeto está
+no ESLint 8 com `.eslintrc`, então os usados são `@typescript-eslint/parser` e
+`/eslint-plugin`, separados.
+
 Segue valendo que **não há Cloud Run nem Supabase provisionado**, e que **nenhum consumidor
 da API existe ainda** (o SPA segue no Firestore).
 
@@ -60,13 +90,15 @@ se a loja for reativada ou um segundo usuário for criado.
 
 **Baseline verificada:**
 
-*Frontend (inalterada pela OS_REFACTOR_001 — nenhum teste existente foi tocado):*
+*Frontend (**agora em TypeScript**, OS_REFACTOR_002 — nenhum teste existente foi tocado em
+nenhuma das duas OS):*
 - `npx vitest run`: **343 testes, 343 passando** — determinística, confirmada em 24
   execuções consecutivas e reconfirmada ao final da OS_REFACTOR_001
 - `npm run test:rules`: **23/23** (morre na Fase 5; não executado na OS_REFACTOR_001, que
   não toca `firestore.rules`)
 - `npm run lint`: verde (0 erros, 61 warnings)
-- `npx vite build`: limpo (aviso "chunk >500 kB" pré-existente, DT-07)
+- `npm run typecheck` na raiz (`tsc --noEmit`): limpo — **baseline nova, OS_REFACTOR_002**
+- `npx vite build`: limpo (aviso "chunk >500 kB" pré-existente, DT-15)
 
 *API (`api/`, nova — baseline estabelecida pela OS_REFACTOR_001):*
 - `npm test` em `api/` (exige `DATABASE_URL` apontando para Postgres real na porta 6543):
@@ -76,8 +108,8 @@ se a loja for reativada ou um segundo usuário for criado.
 - `docker build` + `docker run`: imagem sobe e responde `{"status":"ok","database":"up"}`
   em `/api/health` — **verificado só localmente**
 
-**Branch de trabalho atual:** `feature/os-refactor-001-esqueleto-api` (aguardando revisão
-do CTO) | **Commit topo:** ver `git log`
+**Branch de trabalho atual:** `release` (OS_REFACTOR_001 e OS_REFACTOR_002 mergeadas) |
+**Commit topo:** ver `git log`
 
 ---
 
@@ -103,11 +135,12 @@ porque a camada que eles corrigiam está sendo substituída.
    Ingress "All"** no Cloud Run, o que impede restringir o ingresso por rede, e a região do
    Supabase **não pode ser trocada depois**. É também aqui que o CI passa a ter como rodar.
 3. **Fase 2 — OS emitidas em 2027-01-01, duas, estritamente sequenciais:**
-   - **`docs/os/OS_REFACTOR_002_SPA_TYPESCRIPT.md`** — migra o SPA inteiro para TypeScript
-     (decisão do PO, D-16). **Só linguagem**: Firestore intacto, zero mudança de
-     comportamento, mesma contagem de 343 testes. Porte G, 87 arquivos, ~18.400 linhas.
+   - ~~**`docs/os/OS_REFACTOR_002_SPA_TYPESCRIPT.md`**~~ — **CONCLUÍDA e mergeada em
+     `release` em 2027-01-01.** SPA inteiro em TypeScript strict, 343/343 mantidos,
+     `dependencies` de produção intocadas. Deixou DT-17..DT-22.
    - **`docs/os/OS_REFACTOR_003_CONTENT_PONTA_A_PONTA.md`** — `content` ponta a ponta, já
-     sobre o SPA tipado. **Bloqueada pela 002.** Porte G.
+     sobre o SPA tipado. **DESBLOQUEADA** (a 002 era o bloqueio). Porte G. **Próxima a
+     executar.**
 
    Separadas porque um diff com 87 arquivos trocando de linguagem **e** a fonte de verdade de
    `content` mudando é irrevisável — e a Fase 2 é o molde que as Fases 3 e 4 copiam.
@@ -135,7 +168,8 @@ de pedido/pagamento que está sendo substituído, e reabre D-07.
 
 | Marco | Descrição | Status |
 |---|---|---|
-| **Fase 1 do refactor — OS_REFACTOR_001 (2026-12-31)** | Esqueleto `api/` em TS strict: Fastify + Zod + Drizzle + Postgres, ports/adapters, sessão opaca com argon2id, **autorização que nega por default**, envelope de paginação keyset, `/api/health` real, Dockerfile e CI. 95 testes novos contra Postgres real | ✅ Código concluído, **aguardando revisão do CTO** — `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md`, branch `feature/os-refactor-001-esqueleto-api` |
+| **Fase 2 do refactor — OS_REFACTOR_002 (2027-01-01)** | SPA inteiro para TypeScript strict (D-16): 87 arquivos via `git mv`, `tsconfig.json` com `strict: true`, zero `.js`/`.jsx` em `src/`, `any` e `@ts-ignore` proibidos por regra de lint, passo `Typecheck (SPA)` na CI. Zero mudança de comportamento; 343/343 mantidos | ✅ Aprovada pelo CTO e **mergeada em `release`** — `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_002.md`. **Verificação manual em navegador NÃO feita** (item de DoD declarado não cumprido) |
+| **Fase 1 do refactor — OS_REFACTOR_001 (2026-12-31)** | Esqueleto `api/` em TS strict: Fastify + Zod + Drizzle + Postgres, ports/adapters, sessão opaca com argon2id, **autorização que nega por default**, envelope de paginação keyset, `/api/health` real, Dockerfile e CI. 95 testes novos contra Postgres real | ✅ Aprovada pelo CTO e **mergeada em `release`** (`35b8b05`) — `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_001.md` |
 | **Fase 0 do refactor (2026-12-31)** | `AGENTS.md` v2.0 + `PROJECT_CONTEXT.md` v2.0 para a arquitetura alvo; D-08..D-15; modelo de branches `release`/`main` | ✅ Concluída pelo CTO — commits `aa97b8c`, `eb5d66c`, `f829502` |
 | **Decisão de refatorar o backend (2026-12-31)** | Sair de Firebase para TS + Postgres + API própria. Diagnóstico medido, 6 fases, D-01..D-17 | ✅ Aprovada pelo PO — `docs/arquitetura/PLANO_REFATORACAO_BACKEND.md` |
 | OS_PAYMENT_001 (2026-08-17) | Sela a abstração de gateway (V3/V4/V5): `gateway` do pedido vem da config, roteamento por pedido, secrets centralizados, webhook sem formato do MP | ✅ Código concluído, aguardando revisão do CTO — `docs/execution-reports/EXECUTION_REPORT_OS_PAYMENT_001.md` |
@@ -169,6 +203,12 @@ de pedido/pagamento que está sendo substituído, e reabre D-07.
 | DT-14 | BAIXA | `PaymentGateway`, `StorageProvider` e `MailProvider` declarados como `export type X = never`, sem contrato: a OS_REFACTOR_001 não tinha o caso de uso na mão e interface adivinhada seria reescrita na Fase 4. Os arquivos existem para marcar o lugar, mas **não são ports utilizáveis ainda** |
 | DT-16 | **MÉDIA** | **A correção do `package-lock.json` da API é frágil e tem causa de raiz não tratada.** `npm ci` falhava com `EBADPLATFORM` porque as **26 entradas** `node_modules/vitest/node_modules/@esbuild/*` saíam do lockfile **sem a flag `optional`** — enquanto as 26 equivalentes sob `tsx`, do **mesmo esbuild 0.28.2**, saíam marcadas. Corrigidas à mão em `release`, em dois commits — `bf4d4b5` tratou a primeira entrada e o seguinte as 25 restantes. **Dois riscos:** (1) regenerar o lockfile reproduz o defeito — verificado com `npm install --package-lock-only` a partir só do `package.json` — então **qualquer `npm install` em `api/` quebra a CI de novo, em silêncio**; (2) a divergência só aparece no npm da CI: npm **10.9.9** (bundle do Node 22) recusa, npm **11.13.0** (local) aceita o mesmo lockfile — logo **a prova local não cobre isto**, só a CI ou um container com o npm da CI. Raiz: `tsx` e `vitest` exigem esbuild idêntico e mesmo assim ganharam duas cópias aninhadas, em vez de uma hasteada. Eliminar a duplicação (via `overrides`) resolveria isto **e** DT-10, mas mexe na resolução de `drizzle-kit`/`@esbuild-kit` — é decisão de dependência, **micro-OS própria, não correção de passagem**. Encontrada no primeiro run real de CI, 2026-12-31 |
 | DT-15 | BAIXA | *(era um segundo "DT-07" — colisão de numeração corrigida em 2026-12-31)* Aviso de build ">500 kB": mesmo após o code-splitting de rotas (OS_REDESIGN_010, chunk principal 1.014→776 kB), os vendors (Firebase SDK, framer-motion, react) seguem no chunk inicial. Zerar o aviso exige `build.rollupOptions.output.manualChunks` (split de vendor) — mudança de config de build, unidade de trabalho própria. Micro-OS futura; não bloqueante. |
+| DT-17 | BAIXA | **`src/services/inventoryService.ts` é código morto com import que nunca existiu.** Importava `'../config/firebase'` — **verificado pelo CTO**: `git log --all --diff-filter=A` mostra que esse caminho **nunca existiu em commit nenhum**, e **0 módulos importam `inventoryService`**. A OS_REFACTOR_002 repontou para `'../lib/firebase'` só para fechar o typecheck, com comentário no arquivo. Nenhum comportamento alcançável muda, porque o módulo não é alcançável. **Candidato a deleção** — o agente corretamente recusou deletar por ser decisão de escopo (§8.2) |
+| DT-18 | **MÉDIA** | **`AuthContext` não expõe `loading`, e três consumidores o leem.** **Verificado pelo CTO em `release`:** o `value` do `AuthProvider` expõe `currentUser, userRole, isAdmin, refreshToken, login, signup, logout` — **sem `loading`** —, enquanto `Login.jsx:13` faz `loading: authLoading` e a linha 18 decide com `!authLoading`. Como é sempre `undefined`, a guarda **nunca bloqueia**: é decorativa. Mesmo caso em `ProtectedRoute` e `SignUp`. Bug **pré-existente**, revelado pela tipagem. Raio de alcance contido porque o provider já faz `{!loading && children}`, então a árvore só monta depois de resolver. **Não corrigido de propósito**: corrigir muda comportamento de tela, que a OS_REFACTOR_002 proibia. Corrigir em OS própria, com teste dos dois lados (§5.2) |
+| DT-19 | BAIXA | **`BoletoPaymentForm.test` passa `onPaymentApproved`, prop que o componente nunca declarou nem chamou.** **Verificado pelo CTO:** em `release` o componente desestrutura apenas `{ orderId, boletoData }`. Era prop ignorada em silêncio — exatamente o que a tipagem existe para expor. O teste passou a usar um alias local tipado em vez de inventar a prop no componente. **A Fase 4 decide se essa callback deve existir**; inventá-la agora seria decisão de produto |
+| DT-20 | **MÉDIA** | **`dist/` está versionado apesar de constar no `.gitignore`.** **Verificado pelo CTO:** `dist/index.html`, `dist/assets/icons/favcon.png` e `dist/assets/images/Podcast.png` são rastreados, embora a linha 2 do `.gitignore` seja `dist`. Consequência prática: **todo `vite build` suja a árvore de trabalho** e exige `git checkout -- dist/` antes de qualquer commit — aconteceu duas vezes na própria revisão desta OS. Atrapalha toda OS que rode build e arrisca commitar artefato de build por engano. Resolver com `git rm --cached -r dist/`, em micro-OS própria (mexer nisto no merge seria "correção de passagem") |
+| DT-21 | BAIXA (com prazo) | **`src/types/index.ts` é deliberadamente frouxo e descartável.** Descreve o shape dos documentos do Firestore **como o código os usa hoje**, não um modelo de domínio. **A OS_REFACTOR_003 em diante deve apagá-lo e derivar tipos do schema Drizzle** (`AGENTS.md` §3.3): mantê-lo depois disso é precisamente a duplicação DDL-vs-tipo que o §3.3 proíbe e que o TypeScript foi adotado para prevenir. Registrado aqui para que não vire permanente por inércia |
+| DT-22 | BAIXA | O `tsconfig.json` do SPA **não liga `noUncheckedIndexedAccess` nem `exactOptionalPropertyTypes`**, que o da API liga — **verificado pelo CTO** nos dois arquivos. Ligar no mesmo commit da conversão produziria centenas de erros em código da loja que a Fase 4 vai reescrever, o que contraria o §2.0 regra 2 (não refatorar o que será apagado). **Endurecimento para depois da Fase 4**, quando a loja já estiver reescrita |
 
 > **Nota (2026-12-31):** as DT marcadas **SEM EFEITO** acima tratavam de Cloud Functions
 > (teste com emulador, ESLint em `functions/`, peso morto em `checkPaymentStatus`). Elas

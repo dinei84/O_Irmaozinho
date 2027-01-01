@@ -1,6 +1,6 @@
 # OS_REFACTOR_003 — `content` ponta a ponta
 
-**Status:** 🔲 Não iniciada — **bloqueada pela OS_REFACTOR_002**
+**Status:** 🔲 Não iniciada — **DESBLOQUEADA** em 2027-01-01 (a OS_REFACTOR_002 foi concluída e mergeada em `release`). Pronta para execução
 **Branch:** criar `feature/os-refactor-003-content` a partir de `release` — nunca em `main`
 nem `release` (`AGENTS.md` §9.7). **Passo zero, antes de qualquer edição**, e sempre depois de
 `git pull --ff-only` em `release`.

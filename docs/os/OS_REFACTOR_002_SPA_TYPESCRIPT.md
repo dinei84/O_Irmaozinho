@@ -1,6 +1,6 @@
 # OS_REFACTOR_002 — Migração do SPA para TypeScript
 
-**Status:** 🔲 Não iniciada
+**Status:** ✅ **Concluída** — revisada e aprovada pelo CTO, mergeada em `release` em 2027-01-01. Relatório: `docs/execution-reports/EXECUTION_REPORT_OS_REFACTOR_002.md`. **Item de DoD não cumprido e declarado:** verificação manual em navegador. Dívidas deixadas: DT-17..DT-22
 **Branch:** criar `feature/os-refactor-002-spa-typescript` a partir de `release` — nunca em
 `main` nem `release` (`AGENTS.md` §9.7). **Passo zero, antes de qualquer edição**, e sempre
 depois de `git pull --ff-only` em `release`.
